@@ -173,6 +173,8 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
                 ParseRotationReport(report);
                 break;
             case 0x03 when report.Length >= 3:
+            // The Notebook button bitmap also fits in one unpadded payload byte.
+            case 0x03 when report.Length == 2 && _device is { VendorId: 0x046D, ProductId: 0xC628 }:
                 ParseButtonReport(report);
                 break;
         }

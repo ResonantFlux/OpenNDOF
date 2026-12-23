@@ -32,6 +32,7 @@ public static class KnownDevices
     public static IReadOnlyList<SupportedDevice> All { get; } =
     [
         new(0x046D, 0xC626, "SpaceNavigator", DeviceType.SpaceNavigator, 6, 2),
+        new(0x046D, 0xC628, "SpaceNavigator for Notebooks", DeviceType.SpaceNavigator, 6, 2),
         new(0x046D, 0xC627, "SpaceExplorer",  DeviceType.SpaceExplorer,  4, 8),
         new(0x046D, 0xC625, "SpacePilot",     DeviceType.SpacePilot,    29, 6),
         new(0x046D, 0xC623, "SpaceTraveler",  DeviceType.SpaceTraveler, 25, 2),

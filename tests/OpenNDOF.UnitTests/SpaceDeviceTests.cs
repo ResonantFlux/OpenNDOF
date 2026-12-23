@@ -32,6 +32,51 @@ public class SpaceDeviceTests : IDisposable
         File.Delete(_profilePath);
     }
 
+    [Theory]
+    [InlineData(0xC626, "SpaceNavigator")]
+    [InlineData(0xC628, "SpaceNavigator for Notebooks")]
+    public void Navigator_ReportsSixAxesAndTwoButtons(int pid, string name)
+    {
+        var nav = new FakeHidDevice { VendorId = 0x046D, ProductId = pid, DevicePath = "nav" };
+        _hid.Add(nav);
+        Assert.True(_device.Connect());
+        var info = _device.DeviceInfo!;
+        Assert.Equal(name, info.FriendlyName);
+        Assert.Equal(DeviceType.SpaceNavigator, info.Type);
+        Assert.Equal(6, info.TypeCode);
+        Assert.Equal(2, info.ProgrammableKeys);
+
+        nav.InjectReport([0x01, 0x5E, 0x01, 0x51, 0xFF, 0x23, 0x00]);
+        nav.InjectReport([0x02, 0xA2, 0xFE, 0xAF, 0x00, 0xBA, 0xFF]);
+        var s = _sensorEvents[^1];
+        Assert.Equal((1.0, -0.1, -0.5), (s.Tx, s.Ty, s.Tz));
+        Assert.Equal((-1.0, 0.5, -0.2), (s.Rx, s.Ry, s.Rz));
+
+        nav.InjectReport([0x03, 0x01, 0, 0, 0, 0, 0]);
+        nav.InjectReport([0x03, 0x03, 0, 0, 0, 0, 0]);
+        nav.InjectReport([0x03, 0x02, 0, 0, 0, 0, 0]);
+        nav.InjectReport([0x03, 0x00, 0, 0, 0, 0, 0]);
+        Assert.Equal([0, 1], _buttonEvents);
+        Assert.Equal(4, _keyboardEvents.Count);
+        Assert.True(_keyboardEvents[1].IsPressed(0) && _keyboardEvents[1].IsPressed(1));
+        Assert.Equal(1, Assert.Single(_keyboardEvents[2].PressedKeys));
+        Assert.Empty(_keyboardEvents[^1].PressedKeys);
+    }
+
+    [Fact]
+    public void Notebook_AcceptsUnpaddedButtonBitmap()
+    {
+        var nav = new FakeHidDevice { VendorId = 0x046D, ProductId = 0xC628, DevicePath = "nb" };
+        _hid.Add(nav);
+        Assert.True(_device.Connect());
+        nav.InjectReport([0x03]);
+        nav.InjectReport([0x03, 0x02]);
+        nav.InjectReport([0x03, 0x00]);
+        Assert.Equal([1], _buttonEvents);
+        Assert.Equal(2, _keyboardEvents.Count);
+        Assert.Empty(_keyboardEvents[^1].PressedKeys);
+    }
+
     private FakeHidDevice AddNavigator(string path = "nav")
     {
         var nav = new FakeHidDevice { VendorId = 0x046D, ProductId = 0xC626, DevicePath = path };

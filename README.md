@@ -44,6 +44,7 @@ for real-time visualization and configuration.
 | Device | VID | PID | LCD |
 |---|---|---|---|
 | SpaceNavigator | `046D` | `C626` | — |
+| SpaceNavigator for Notebooks | `046D` | `C628` | [Bridge detection confirmed, axes and buttons pending](docs/spacenavigator-notebooks.md) |
 | SpaceExplorer | `046D` | `C627` | — |
 | SpacePilot | `046D` | `C625` | ✔ 240×64 |
 | SpaceTraveler | `046D` | `C623` | — |

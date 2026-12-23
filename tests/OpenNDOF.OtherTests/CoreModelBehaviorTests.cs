@@ -52,8 +52,9 @@ public class CoreModelBehaviorTests
     {
         var ids = KnownDevices.All.Select(d => $"{d.VendorId:X4}:{d.ProductId:X4}").ToHashSet();
 
-        Assert.Equal(7, KnownDevices.All.Count);
+        Assert.Equal(8, KnownDevices.All.Count);
         Assert.Contains("046D:C626", ids);   // SpaceNavigator
+        Assert.Contains("046D:C628", ids);   // SpaceNavigator for Notebooks
         Assert.Contains("046D:C627", ids);   // SpaceExplorer
         Assert.Contains("046D:C625", ids);   // SpacePilot
         Assert.Contains("046D:C623", ids);   // SpaceTraveler
