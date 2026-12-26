@@ -55,7 +55,10 @@
                             <TextBlock Text="{Binding Level}" Width="32" VerticalAlignment="Center"/>
                             <ui:Button Content="Test level" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Level}"/>
                         </WrapPanel>
-                        <CheckBox Content="Allow local alert signals this session" IsChecked="{Binding Armed}"/>
+                        <WrapPanel Margin="0,4">
+                            <CheckBox Content="Allow local alert signals this session" IsChecked="{Binding Armed}"/>
+                            <ui:Button Content="Test alert" Margin="12,0,0,0" IsEnabled="{Binding Armed}" Command="{Binding TestAlertCommand}"/>
+                        </WrapPanel>
                         <TextBlock Text="Effects last 6 seconds and restore the previous level. Check the ring visually. Brightness and fading may be unsupported."
                                    TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>

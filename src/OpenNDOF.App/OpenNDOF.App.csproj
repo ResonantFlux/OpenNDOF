@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Test-LED-Alert.cmd" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="..\OpenNDOF.Core\OpenNDOF.Core.csproj" />
   </ItemGroup>
 

@@ -7,6 +7,8 @@ public enum LightTest { Off, On, Level, Slow, Fast, Pulse }
 /// <summary>One opt-in diagnostic session bound to a single connected C628.</summary>
 public sealed class NavigatorLight : IDisposable
 {
+    // The C628 test unit illuminated at 04 01. Reserve higher codes for explicit probes.
+    private const int Lit = 1;
     private readonly IHidDevice _device;
     private readonly Lock _gate = new();
     private LightTest _effect;
@@ -28,7 +30,7 @@ public sealed class NavigatorLight : IDisposable
     public string Status { get; private set; } = "No LED commands sent.";
     public bool Running => _effect is LightTest.Slow or LightTest.Fast or LightTest.Pulse;
 
-    public void Start(LightTest test, int level = 15)
+    public void Start(LightTest test, int level = Lit)
     {
         lock (_gate)
         {
@@ -37,8 +39,8 @@ public sealed class NavigatorLight : IDisposable
             _effect = test;
             _start = _clock.GetTimestamp();
             if (!Running)
-                _steady = test switch { LightTest.On => 15, LightTest.Level => level, _ => 0 };
-            Write(Running ? 15 : _steady, true);
+                _steady = test switch { LightTest.On => Lit, LightTest.Level => level, _ => 0 };
+            Write(test == LightTest.Pulse ? 15 : Running ? Lit : _steady, true);
         }
     }
 
@@ -58,8 +60,8 @@ public sealed class NavigatorLight : IDisposable
             // Odd values keep bit zero set if the device exposes a binary LED.
             int value = _effect switch
             {
-                LightTest.Slow => (int)(seconds * 2) % 2 == 0 ? 15 : 0,
-                LightTest.Fast => (int)(seconds * 4) % 2 == 0 ? 15 : 0,
+                LightTest.Slow => (int)(seconds * 2) % 2 == 0 ? Lit : 0,
+                LightTest.Fast => (int)(seconds * 4) % 2 == 0 ? Lit : 0,
                 _ => 1 + 2 * (int)Math.Round(3.5 * (1 + Math.Cos(Math.PI * seconds)))
             };
             Write(value, false);
@@ -69,7 +71,7 @@ public sealed class NavigatorLight : IDisposable
     private void Write(int value, bool force)
     {
         if (!force && value == _last) return;
-        // Report 4, off=0 and on=15 follow FreeSpacenav's set_led_hid.
+        // Report 4 follows FreeSpacenav’s set_led_hid. The C628 uses code 1 here.
         // Intermediate codes are probes, not verified brightness percentages.
         var report = new byte[_device.OutputReportLength];
         report[0] = 4;

@@ -43,7 +43,7 @@ public class LightTests
         light.Dispose();
         light.Start(LightTest.On);
         Assert.Equal(2, _hid.OutputReports.Count);
-        Assert.Equal(new byte[] { 4, 15 }, _hid.OutputReports[0]);
+        Assert.Equal(new byte[] { 4, 1 }, _hid.OutputReports[0]);
         Assert.Equal(new byte[] { 4, 0 }, _hid.OutputReports[1]);
     }
 
@@ -55,12 +55,16 @@ public class LightTests
         using var light = new NavigatorLight(_hid, _time);
         light.Start(LightTest.Level, 5);
         light.Start(test);
+        Assert.Equal(new byte[] { 4, 1 }, _hid.OutputReports.Last());
         _time.Milliseconds = halfPeriod - 1;
         light.Tick();
         Assert.Equal(2, _hid.OutputReports.Count);
         _time.Milliseconds++;
         light.Tick();
         Assert.Equal(0, _hid.OutputReports.Last()[1]);
+        _time.Milliseconds = 2 * halfPeriod;
+        light.Tick();
+        Assert.Equal(new byte[] { 4, 1 }, _hid.OutputReports.Last());
         _time.Milliseconds = 6000;
         light.Tick();
         Assert.False(light.Running);

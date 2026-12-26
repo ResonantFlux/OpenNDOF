@@ -16,7 +16,7 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
 
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _available;
-    [ObservableProperty] private int _level = 7;
+    [ObservableProperty] private int _level = 1;
 
     public LightDiagnostics(SpaceDevice device)
     {
@@ -38,6 +38,22 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
         {
             return false;
         }
+    }
+
+    [RelayCommand]
+    private void TestAlert()
+    {
+        if (!Armed)
+        {
+            Status = "Enable local alert signals first.";
+            return;
+        }
+        if (_device.Light?.Running == true)
+        {
+            Status = "Wait for the current effect to finish before testing.";
+            return;
+        }
+        if (!SendAlert()) Status = "Could not signal the local alert listener.";
     }
 
     public bool Armed

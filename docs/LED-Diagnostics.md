@@ -1,6 +1,6 @@
 # SpaceNavigator for Notebooks LED diagnostic
 
-Windows 10 x64 · OpenNDOF Bridge 1.1.0 Preview 4 · USB 046D:C628
+Windows 10 x64 · OpenNDOF Bridge 1.1.0 Preview 5 · USB 046D:C628
 
 Exit the old Bridge from its tray menu. Extract the entire ZIP into a new folder
 and run OpenNDOF.App.exe with the .NET 10 Desktop Runtime x64 installed.
@@ -13,7 +13,8 @@ Only the connected 046D:C628 with a 2–64 byte HID output report is eligible.
 1. Note the initial state of the blue ring. Press **On**, then **Stop / Off**.
    If neither changes the ring, stop here and copy the status line or send
    a screenshot. The app cannot read back the physical light.
-2. With the light off, try **Slow blink** (once per second) and **Fast blink**
+2. On and both blink tests now use code 1. Check for alternating 04 01
+   and 04 00 in the status line while blinking. With the light off, try **Slow blink** (once per second) and **Fast blink**
    (twice per second). Each runs for six seconds and restores the previous
    steady setting. Skip flashing effects if sensitive to flashing lights.
 3. Move the slider to **1**, **7**, then **15**. Press **Test level** after
@@ -21,7 +22,8 @@ Only the connected 046D:C628 with a 2–64 byte HID output report is eligible.
    Note whether the whole ring changes intensity, separate areas light up,
    or everything looks identical.
 4. Try **Pulse**. This varies the odd codes from 15 down to 1 and back over
-   two seconds, three times. With binary hardware it may simply stay lit.
+   two seconds, three times. If only code 1 illuminates the ring, the pulse
+   can appear as a short flash rather than a smooth change in brightness.
    No rapid software PWM is used.
 5. Check that the cursor and buttons still work during an effect. **Stop / Off**
    cancels the effect, switches off the ring and disables local triggers.
@@ -31,7 +33,13 @@ Only the connected 046D:C628 with a 2–64 byte HID output report is eligible.
 ## Optional application-independent alert test
 
 Check **Allow local alert signals this session** and leave Bridge running.
-In PowerShell in the extracted folder, run
+Press **Test alert** to check the local signal without PowerShell. Wait for
+the six-second blink to finish, then double-click **Test-LED-Alert.cmd** in
+the extracted folder to check signaling from a second process. It locates
+the EXE beside itself even when the working directory is elsewhere.
+
+For a manual command, open the extracted folder containing OpenNDOF.App.exe
+in File Explorer. Type powershell in its address bar, press Enter, then run
 
 ```powershell
 .\OpenNDOF.App.exe --led-alert
