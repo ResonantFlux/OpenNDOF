@@ -28,6 +28,7 @@ public sealed class SpaceDevice : ObservableObject, IDeviceInput, IDisposable
     private KeyboardState     _keyboard = KeyboardState.Empty;
     private string            _activeProfile = "default";
 
+    public NavigatorLight? Light { get; private set; }
     public SupportedDevice?  DeviceInfo      { get => _deviceInfo;    private set => SetProperty(ref _deviceInfo, value); }
     public bool              IsConnected     { get => _isConnected;   private set => SetProperty(ref _isConnected, value); }
     public SensorState       Sensor          { get => _sensor;        private set => SetProperty(ref _sensor, value); }
@@ -67,6 +68,8 @@ public sealed class SpaceDevice : ObservableObject, IDeviceInput, IDisposable
 
     public void Disconnect()
     {
+        Light?.Dispose();
+        Light = null;
         if (_device is not null)
         {
             _device.StopReading();
@@ -108,6 +111,7 @@ public sealed class SpaceDevice : ObservableObject, IDeviceInput, IDisposable
         _device               = match;
         _device.ReportReceived += OnReportReceived;
 
+        Light = new NavigatorLight(match);
         DeviceInfo  = KnownDevices.Match(match.VendorId, match.ProductId)!;
         IsConnected = true;
         ConnectionChanged?.Invoke(this, EventArgs.Empty);

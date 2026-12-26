@@ -21,6 +21,8 @@ public sealed class HidDevice : IHidDevice
     public int    VersionNumber   { get; }
     public ushort InputReportLength   { get; }
     public ushort OutputReportLength  { get; }
+    public ushort OutputButtonCaps { get; }
+    public ushort OutputValueCaps { get; }
     public ushort FeatureReportLength { get; }
 
     public event EventHandler<HidReportEventArgs>? ReportReceived;
@@ -50,6 +52,8 @@ public sealed class HidDevice : IHidDevice
             NativeApi.HidP_GetCaps(preparsed, ref caps);
             InputReportLength   = caps.InputReportByteLength;
             OutputReportLength  = caps.OutputReportByteLength;
+            OutputButtonCaps = caps.NumberOutputButtonCaps;
+            OutputValueCaps = caps.NumberOutputValueCaps;
             FeatureReportLength = caps.FeatureReportByteLength;
             NativeApi.HidD_FreePreparsedData(preparsed);
         }
@@ -72,6 +76,7 @@ public sealed class HidDevice : IHidDevice
 
     private DeviceAccess GetWriter()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_writer is null)
         {
             _writer = new DeviceAccess(DevicePath);

@@ -13,6 +13,8 @@ internal sealed class FakeHidDevice : IHidDevice
     public ushort    OutputReportLength  { get; init; }
     public ushort    FeatureReportLength { get; init; }
 
+    public bool AcceptOutput { get; init; } = true;
+    public bool AcceptRaw { get; init; } = true;
     public bool Started { get; private set; }
     public List<byte[]> OutputReports  { get; } = [];
     public List<byte[]> FeatureReports { get; } = [];
@@ -23,9 +25,9 @@ internal sealed class FakeHidDevice : IHidDevice
     public void StartReading() => Started = true;
     public void StopReading() => Started = false;
 
-    public bool WriteOutputReport(byte[] report) { OutputReports.Add(report); return true; }
+    public bool WriteOutputReport(byte[] report) { OutputReports.Add(report); return AcceptOutput; }
     public bool WriteFeatureReport(byte[] report) { FeatureReports.Add(report); return true; }
-    public bool WriteRawReport(byte[] report) { RawReports.Add(report); return true; }
+    public bool WriteRawReport(byte[] report) { RawReports.Add(report); return AcceptRaw; }
 
     /// <summary>Simulates the device delivering one HID report.</summary>
     public void InjectReport(byte[] report)

@@ -4,6 +4,7 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:OpenNDOF.App.ViewModels"
              xmlns:desktop="clr-namespace:OpenNDOF.App.Desktop"
+             xmlns:devices="clr-namespace:OpenNDOF.Core.Devices;assembly=TDxInput"
              xmlns:local="clr-namespace:OpenNDOF.App.Views"
              d:DataContext="{d:DesignInstance vm:ConfigurationViewModel}"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -34,6 +35,32 @@
             <TextBlock Text="Per-axis scaling and deadzone settings saved to named profiles"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Margin="0,0,0,20"/>
+
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel x:Name="LightPanel">
+                    <TextBlock Text="LED diagnostics · SpaceNavigator for Notebooks" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,6,0,10" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <StackPanel IsEnabled="{Binding Available}">
+                        <WrapPanel>
+                            <ui:Button Content="On" Appearance="Primary" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.On}"/>
+                            <ui:Button Content="Stop / Off" Margin="8,0,16,0" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Off}"/>
+                            <ui:Button Content="Slow blink" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Slow}"/>
+                            <ui:Button Content="Fast blink" Margin="8,0" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Fast}"/>
+                            <ui:Button Content="Pulse" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Pulse}"/>
+                        </WrapPanel>
+                        <WrapPanel Margin="0,10,0,4">
+                            <TextBlock Text="Experimental brightness code" VerticalAlignment="Center"/>
+                            <Slider Width="180" Minimum="1" Maximum="15" SmallChange="2" LargeChange="2" TickFrequency="2" IsSnapToTickEnabled="True"
+                                    Value="{Binding Level}" Margin="12,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Level}" Width="32" VerticalAlignment="Center"/>
+                            <ui:Button Content="Test level" Command="{Binding RunCommand}" CommandParameter="{x:Static devices:LightTest.Level}"/>
+                        </WrapPanel>
+                        <CheckBox Content="Allow local alert signals this session" IsChecked="{Binding Armed}"/>
+                        <TextBlock Text="Effects last 6 seconds and restore the previous level. Check the ring visually. Brightness and fading may be unsupported."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ui:Card>
 
             <ui:Card Margin="0,0,0,16">
                 <StackPanel x:Name="MousePanel">

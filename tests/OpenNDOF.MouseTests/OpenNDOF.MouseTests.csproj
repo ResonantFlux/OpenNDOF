@@ -21,6 +21,10 @@
   <ItemGroup>
     <Compile Include="../../src/OpenNDOF.App/Desktop/*.cs" />
     <Compile Include="../../src/OpenNDOF.Core/Input/*.cs" />
+    <Compile Include="../../src/OpenNDOF.Core/Devices/NavigatorLight.cs" />
+    <Compile Include="../../src/OpenNDOF.HID/IHidDevice.cs" />
+    <Compile Include="../../src/OpenNDOF.HID/IHidController.cs" />
+    <Compile Include="../OpenNDOF.UnitTests/Fakes.cs" />
   </ItemGroup>
 
 </Project>

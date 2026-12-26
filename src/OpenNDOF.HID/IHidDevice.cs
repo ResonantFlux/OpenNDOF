@@ -9,6 +9,8 @@ public interface IHidDeviceInfo
     int    VersionNumber { get; }
     ushort InputReportLength   { get; }
     ushort OutputReportLength  { get; }
+    ushort OutputButtonCaps => 0;
+    ushort OutputValueCaps => 0;
     ushort FeatureReportLength { get; }
 }
 
