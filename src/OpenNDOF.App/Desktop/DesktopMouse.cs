@@ -15,7 +15,6 @@ public sealed class DesktopMouse : IDisposable
     private readonly Timer _timer;
     private MouseOptions _options = new();
     private SensorState _sensor = SensorState.Zero;
-    private KeyboardState _keys = KeyboardState.Empty;
     private long _last;
     private bool _disposed;
 
@@ -83,7 +82,6 @@ public sealed class DesktopMouse : IDisposable
     {
         _processor.Reset();
         _sensor = SensorState.Zero;
-        _keys = KeyboardState.Empty;
         _last = Stopwatch.GetTimestamp();
         bool active = _options.Enabled && _device.IsConnected;
         if (active) _timer.Change(8, 8);
@@ -108,7 +106,7 @@ public sealed class DesktopMouse : IDisposable
         lock (_gate)
         {
             if (!_disposed && _options.Enabled && _device.IsConnected)
-                _processor.SetButtons(_options, _keys = keys);
+                _processor.SetButtons(_options, keys);
         }
     }
 
@@ -128,7 +126,6 @@ public sealed class DesktopMouse : IDisposable
             _last = now;
             // Bound catch-up after sleep or debugger pauses.
             _processor.Advance(_options, _sensor, Math.Min(elapsed, .1));
-            _processor.SetButtons(_options, _keys);
         }
     }
 

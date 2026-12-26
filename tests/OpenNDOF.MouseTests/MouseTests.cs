@@ -7,6 +7,12 @@ public class MouseTests
     private sealed class Recorder : IMouseOutput
     {
         public int X, Y, Vertical, Horizontal;
+        public List<(int, bool)> KeyEvents = [];
+        public bool Key(int virtualKey, bool down)
+        {
+            KeyEvents.Add((virtualKey, down));
+            return true;
+        }
         public List<(ButtonTarget, bool)> Events = [];
         public void Move(int x, int y) { X += x; Y += y; }
         public void Scroll(int ticks, bool horizontal)
@@ -166,5 +172,77 @@ public class MouseTests
             Assert.Equal(action != "disable", next.Edit().Enabled);
         }
         finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData(1, .5, false)]
+    [InlineData(.5, 1, true)]
+    [InlineData(1, .5, true)]
+    public void PlaneAllowsDiagonalAndSuppressesOtherAxes(double tx, double tz, bool dominant)
+    {
+        _settings.Enabled = _settings.DominantPlane = true;
+        _settings.Dominant = dominant;
+        _settings.Axes[3].Output = Output.Horizontal;
+        _mouse.Advance(_settings, new(tx, .75, tz, .5, 0, 0), 1);
+        Assert.Equal(((int)(tx * 1000), (int)(tz * 1000), 0, 0),
+            (_sink.X, _sink.Y, _sink.Vertical, _sink.Horizontal));
+    }
+
+    [Theory]
+    [InlineData(false, 500)]
+    [InlineData(true, 0)]
+    public void OutsidePlaneUsesAxisPreference(bool dominant, int x)
+    {
+        _settings.Enabled = _settings.DominantPlane = true;
+        _settings.Dominant = dominant;
+        _mouse.Advance(_settings, new(.5, 1, 0, 0, 0, 0), 1);
+        Assert.Equal((x, 12), (_sink.X, _sink.Vertical));
+    }
+
+    [Fact]
+    public void DirectionChangeSuppressionAndResetReleaseKeys()
+    {
+        _settings.Enabled = _settings.DominantPlane = true;
+        _settings.Axes[3] = new() { Output = Output.Press, Negative = 65, Positive = 66, DeadZone = 0 };
+        void Sample(double rx, double tx = 0) =>
+            _mouse.Advance(_settings, new(tx, 0, 0, rx, 0, 0), .01);
+        Sample(.49);
+        Assert.Empty(_sink.KeyEvents);
+        Sample(.51);
+        Sample(.40);
+        Sample(.45);
+        Assert.Single(_sink.KeyEvents);
+        Sample(-.7);
+        Sample(-.7, 1);
+        Assert.Equal([(66, true), (66, false), (65, true), (65, false)], _sink.KeyEvents);
+        Sample(.8);
+        Sample(.3);
+        Sample(.8);
+        _mouse.Reset();
+        Assert.Equal([(66, true), (66, false), (66, true), (66, false)], _sink.KeyEvents.GetRange(4, 4));
+    }
+
+    [Fact]
+    public void AxisAndPhysicalButtonShareDrag()
+    {
+        _settings.Enabled = true;
+        _settings.Axes[0] = new() { Output = Output.Press, Negative = -1, Invert = true };
+        _mouse.Advance(_settings, Full, .01);
+        Assert.Single(_sink.Events);
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.Advance(_settings, SensorState.Zero, .01);
+        Assert.Single(_sink.Events);
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+    }
+
+    [Fact]
+    public void PlaneAndPressSettingsSurviveReload()
+    {
+        _settings.DominantPlane = true;
+        _settings.Axes[2] = new() { Output = Output.Press, Negative = 32, Positive = -3 };
+        var copy = JsonSerializer.Deserialize<MouseOptions>(JsonSerializer.Serialize(_settings))!;
+        Assert.True(copy.Valid && copy.DominantPlane);
+        Assert.Equal(_settings.Axes[2], copy.Axes[2]);
     }
 }

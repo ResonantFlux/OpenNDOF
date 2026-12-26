@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:OpenNDOF.App.ViewModels"
+             xmlns:desktop="clr-namespace:OpenNDOF.App.Desktop"
              xmlns:local="clr-namespace:OpenNDOF.App.Views"
              d:DataContext="{d:DesignInstance vm:ConfigurationViewModel}"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -39,19 +40,21 @@
                     <TextBlock Text="Desktop mouse" Style="{StaticResource BodyStrongTextBlockStyle}"/>
                     <WrapPanel Margin="0,6">
                         <CheckBox Content="Enable desktop mouse" IsChecked="{Binding Enabled}" Click="SaveMouse" Margin="0,0,20,0"/>
-                        <CheckBox Content="Dominant axis only" IsChecked="{Binding Dominant}" Click="SaveMouse"/>
+                        <CheckBox Content="Dominant axis" IsChecked="{Binding Dominant}" Click="SaveMouse"/>
+                        <CheckBox Content="Dominant plane" Margin="20,0,0,0" IsChecked="{Binding DominantPlane}" Click="SaveMouse"
+                                  ToolTip="Keep both Tx and Tz when either leads. Suppress the other four axes."/>
                     </WrapPanel>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Applies globally alongside 3D navigation. Vertical and Horizontal control scrolling. Changing either checkbox also saves your settings."/>
-                    <Expander Header="Axis and button settings" Margin="0,12,0,0" HorizontalContentAlignment="Stretch">
-                        <StackPanel>
+                               Text="Applies globally alongside 3D navigation. Vertical and Horizontal control scrolling. Choose Press to hold a key or button in either direction. Changing a checkbox above saves all settings."/>
+                    <TextBlock Text="Axis and button settings" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,8"/>
                             <ItemsControl x:Name="MouseAxes">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,6,0,12">
+                                        <Border Background="{Binding Tint}" Padding="10" Margin="0,0,0,3" CornerRadius="6">
+                                        <StackPanel>
                                             <WrapPanel>
                                                 <TextBlock Text="{Binding Label}" Width="150" VerticalAlignment="Center"/>
-                                                <ComboBox Width="130" ItemsSource="{x:Static local:ConfigurationView.Outputs}"
+                                                <ComboBox x:Name="Assignment" Width="130" ItemsSource="{x:Static local:ConfigurationView.Outputs}"
                                                           SelectedItem="{Binding Axis.Output}" ToolTip="Output"/>
                                                 <ComboBox Width="130" Margin="8,0" ItemsSource="{x:Static local:ConfigurationView.Curves}"
                                                           SelectedItem="{Binding Axis.Curve}" ToolTip="Response curve"/>
@@ -65,7 +68,26 @@
                                                 <Slider x:Name="Speed" Width="120" Margin="10,0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Axis.Sensitivity}"/>
                                                 <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=Speed, StringFormat=F2}"/>
                                             </WrapPanel>
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <WrapPanel.Style>
+                                                    <Style TargetType="WrapPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=Assignment}" Value="{x:Static desktop:Output.Press}">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </WrapPanel.Style>
+                                                <TextBlock Text="Negative" VerticalAlignment="Center"/>
+                                                <ComboBox Width="155" Margin="10,0,20,0" ItemsSource="{x:Static desktop:PressTargets.Names}"
+                                                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Axis.Negative, Mode=TwoWay}"/>
+                                                <TextBlock Text="Positive" VerticalAlignment="Center"/>
+                                                <ComboBox Width="155" Margin="10,0" ItemsSource="{x:Static desktop:PressTargets.Names}"
+                                                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Axis.Positive, Mode=TwoWay}"/>
+                                            </WrapPanel>
                                         </StackPanel>
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -79,8 +101,7 @@
                                 <ui:Button Content="Save mouse settings" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Click="SaveMouse"/>
                                 <TextBlock x:Name="MouseStatus" Margin="12,0" VerticalAlignment="Center"/>
                             </WrapPanel>
-                        </StackPanel>
-                    </Expander>
+
                 </StackPanel>
             </ui:Card>
 

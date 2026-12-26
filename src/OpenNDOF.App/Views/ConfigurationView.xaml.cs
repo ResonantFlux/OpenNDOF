@@ -23,7 +23,11 @@ public partial class ConfigurationView : UserControl
         MousePanel.DataContext = _draft;
         string[] labels = ["Tx · Left / right", "Ty · Up / down", "Tz · Forward / back",
                            "Rx · Pitch", "Ry · Yaw", "Rz · Roll"];
-        MouseAxes.ItemsSource = _draft.Axes.Select((axis, i) => new { Label = labels[i], Axis = axis });
+        MouseAxes.ItemsSource = new[] { 2, 0, 1, 3, 4, 5 }.Select(i => new
+        {
+            Label = labels[i], Axis = _draft.Axes[i],
+            Tint = i is 0 or 2 ? "#1AFFFFFF" : "Transparent"
+        });
     }
 
     private void SaveMouse(object sender, RoutedEventArgs e)

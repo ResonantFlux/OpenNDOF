@@ -9,7 +9,22 @@ internal sealed class WindowsMouse : IMouseOutput
     private struct Input
     {
         public uint Type;
-        public MouseInput Mouse;
+        public InputData Data;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputData
+    {
+        [FieldOffset(0)] public MouseInput Mouse;
+        [FieldOffset(0)] public KeyboardInput Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyboardInput
+    {
+        public ushort VirtualKey, Scan;
+        public uint Flags, Time;
+        public nuint ExtraInfo;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -25,7 +40,20 @@ internal sealed class WindowsMouse : IMouseOutput
 
     private static bool Send(uint flags, int x = 0, int y = 0, int data = 0)
     {
-        var input = new Input { Mouse = new() { X = x, Y = y, Flags = flags, Data = data } };
+        var input = new Input();
+        input.Data.Mouse = new() { X = x, Y = y, Flags = flags, Data = data };
+        return SendInput(1, ref input, Marshal.SizeOf<Input>()) == 1;
+    }
+
+    public bool Key(int virtualKey, bool down)
+    {
+        bool extended = virtualKey is >= 33 and <= 40 or 45 or 46;
+        var input = new Input { Type = 1 };
+        input.Data.Keyboard = new()
+        {
+            VirtualKey = (ushort)virtualKey,
+            Flags = (extended ? 1u : 0u) | (down ? 0u : 2u)
+        };
         return SendInput(1, ref input, Marshal.SizeOf<Input>()) == 1;
     }
 
