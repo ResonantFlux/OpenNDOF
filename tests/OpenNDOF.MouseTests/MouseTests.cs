@@ -536,3 +536,62 @@ public class MouseTests
         Assert.Empty(_sink.Events);
     }
 }
+
+public class AssignmentTests
+{
+    [Fact]
+    public void RowsExposeSystemActionsAndReplaceLegacyAssignments()
+    {
+        var settings = new MouseOptions();
+        settings.SystemBindings.Desktop = Trigger.First;
+        foreach (var button in new[] { Trigger.First, Trigger.Second, Trigger.Both })
+        {
+            var row = new AssignmentRow(settings, button, "");
+            if (button == Trigger.First) Assert.Equal("Toggle desktop mouse", row.Choices[row.Selected]);
+            row.Selected = Array.IndexOf(row.Choices, "Toggle dominant plane");
+            Assert.Equal(SystemCommand.Plane, settings.SystemBindings.Get(button));
+        }
+        Assert.Equal(Trigger.None, settings.SystemBindings.Desktop);
+        Assert.True(settings.Valid);
+        for (int i = 0; i < 6; i++)
+        {
+            var row = new AssignmentRow(settings, i, "");
+            row.Selected = Array.IndexOf(row.Choices, "Toggle dominant axis (−)");
+            row.Other = Array.IndexOf(row.OtherChoices, "Open Radial menu");
+            var minus = (Trigger)((int)Trigger.TxMinus + 2 * i);
+            Assert.Equal(SystemCommand.Axis, settings.SystemBindings.Get(minus));
+            Assert.Equal(SystemCommand.Radial, settings.SystemBindings.Get(minus + 1));
+            row.Selected = 0;
+            Assert.False(row.HasOther);
+        }
+    }
+
+    [Fact]
+    public void NativeBlenderProfilePersistsWithDesktopOff()
+    {
+        using var dir = new TemporaryDirectoryForProfile();
+        var profiles = new ApplicationProfiles(dir.File);
+        var settings = new MouseOptions();
+        settings.Blender.Enabled = true;
+        settings.Blender.Rotation = 8;
+        settings.SystemBindings.Set(Trigger.Second, SystemCommand.Axis);
+        profiles.Store("Blender", settings);
+        settings.Blender.Rotation = 1;
+        Assert.Equal(8, profiles.Runtime("Blender").Blender.Rotation);
+        var reload = new ApplicationProfiles(dir.File);
+        reload.Load();
+        var active = reload.Runtime("blender");
+        Assert.True(active.Blender.Enabled);
+        Assert.False(active.Enabled);
+        Assert.Equal(8, active.Blender.Rotation);
+        Assert.Equal(SystemCommand.Axis, active.SystemBindings.Get(Trigger.Second));
+        Assert.False(reload.Runtime("").Blender.Enabled);
+    }
+
+    private sealed class TemporaryDirectoryForProfile : IDisposable
+    {
+        private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+        public string File => Path.Combine(_root.FullName, "mouse.json");
+        public void Dispose() => _root.Delete(true);
+    }
+}

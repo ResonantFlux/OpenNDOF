@@ -24,7 +24,7 @@ to the tray keeps the app running. Choose **Exit** in the tray to stop it.
 | Ty | Vertical scrolling |
 | Rx, Ry, Rz | Disabled |
 | Buttons 1 and 2 | Left and right |
-| Both buttons | None |
+| Both buttons | Disabled |
 
 The dead zone removes center drift and rescales the remaining travel to 0–1.
 Quadratic and cubic curves reduce speed near center. At sensitivity 1, full
@@ -43,8 +43,8 @@ with Dominant axis on. For other mappings the leading axis is checked each frame
 
 ### Both buttons
 
-Choose a mouse button from **Both buttons** or type a shortcut or macro using
-the same syntax as the axis fields. Save the settings. With **None**, each
+Choose a mouse button from **Both buttons** or select **Press** and type a shortcut or macro using
+the same syntax as the axis fields. Save the settings. With **Disabled**, each
 physical button acts immediately and independently.
 
 When a combined action is set, press both buttons within about 60 ms. Either

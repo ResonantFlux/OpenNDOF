@@ -24,13 +24,14 @@ become General automatically. Apps inherit it until you save an override.
 An override is an independent copy. Lighting and native 3D settings remain
 separate. Desktop profiles are stored in %APPDATA%\OpenNDOF\mouse.json.
 
-For example, save Blender with desktop mouse disabled for native navigation.
+For Blender pan, zoom and rotation, follow [Blender setup](Blender.md).
 In Photoshop, enable desktop mouse and map roll to zoom shortcuts. In InDesign,
 assign the same axis to scrolling. General handles other programs.
 
 ## System
 
-Each profile has four optional actions. Assign Button 1, Button 2, both together,
+Choose system actions directly in any axis or button dropdown. For an axis,
+choose the signed direction and set the opposite direction in the row below. Assign Button 1, Button 2, both together,
 or either direction of any axis. Each input can serve one system action.
 It takes priority over that direction or button's normal desktop mapping.
 Native application actions remain independent.

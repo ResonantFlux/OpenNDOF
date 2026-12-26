@@ -10,22 +10,7 @@ public partial class MouseEditor : UserControl
 {
     private DesktopMouse _mouse = null!;
     private MouseOptions _draft = new();
-    public static Output[] Outputs { get; } = Enum.GetValues<Output>();
     public static Curve[] Curves { get; } = Enum.GetValues<Curve>();
-    public static string[] PairChoices { get; } = ["None", "Mouse left", "Mouse right", "Mouse middle"];
-    public static ButtonTarget[] Buttons { get; } = Enum.GetValues<ButtonTarget>();
-
-    public static IReadOnlyDictionary<Trigger, string> TriggerChoices { get; } = new Dictionary<Trigger, string>
-    {
-        [Trigger.None] = "Unassigned", [Trigger.First] = "Button 1", [Trigger.Second] = "Button 2", [Trigger.Both] = "Both buttons",
-        [Trigger.TzMinus] = "Tz − Forward", [Trigger.TzPlus] = "Tz + Back",
-        [Trigger.TxMinus] = "Tx − Left", [Trigger.TxPlus] = "Tx + Right",
-        [Trigger.TyMinus] = "Ty − Down", [Trigger.TyPlus] = "Ty + Up",
-        [Trigger.RxMinus] = "Rx − Pitch", [Trigger.RxPlus] = "Rx + Pitch",
-        [Trigger.RyMinus] = "Ry − Yaw", [Trigger.RyPlus] = "Ry + Yaw",
-        [Trigger.RzMinus] = "Rz − Roll", [Trigger.RzPlus] = "Rz + Roll"
-    };
-
     private string _name = "";
     public event Action? Saved;
 
@@ -61,11 +46,16 @@ public partial class MouseEditor : UserControl
         MousePanel.DataContext = _draft;
         string[] labels = ["Tx · Left / right", "Ty · Up / down", "Tz · Forward / back",
                            "Rx · Pitch", "Ry · Yaw", "Rz · Roll"];
-        MouseAxes.ItemsSource = new[] { 2, 0, 1, 3, 4, 5 }.Select(i => new
+        BlenderPanel.Visibility = name.Equals("Blender", StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible : Visibility.Collapsed;
+        MouseAxes.ItemsSource = new[] { 2, 0, 1, 3, 4, 5 }
+            .Select(i => new AssignmentRow(_draft, i, labels[i])).ToArray();
+        MouseButtons.ItemsSource = new AssignmentRow[]
         {
-            Label = labels[i], Axis = _draft.Axes[i],
-            Tint = i is 0 or 2 ? "#1AFFFFFF" : "Transparent"
-        });
+            new(_draft, Trigger.First, "Button 1"),
+            new(_draft, Trigger.Second, "Button 2"),
+            new(_draft, Trigger.Both, "Both buttons")
+        };
     }
 
     private void SaveMouse(object sender, RoutedEventArgs e)

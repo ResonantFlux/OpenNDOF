@@ -28,6 +28,7 @@ public sealed record AxisOptions
 
 public sealed record MouseOptions
 {
+    public BlenderOptions Blender { get; set; } = new();
     public SystemActions SystemBindings { get; set; } = new();
     internal bool Listening => Enabled || SystemBindings.Any;
     public bool Enabled { get; set; }
@@ -42,9 +43,9 @@ public sealed record MouseOptions
         new() { Output = Output.MouseY }, new(), new(), new()
     ];
 
-    public MouseOptions Snapshot() => this with { SystemBindings = SystemBindings with { }, Axes = Axes.Select(a => a with { }).ToArray() };
+    public MouseOptions Snapshot() => this with { Blender = Blender with { }, SystemBindings = SystemBindings with { Inputs = new(SystemBindings.Inputs) }, Axes = Axes.Select(a => a with { }).ToArray() };
 
-    public bool Valid => SystemBindings is { Valid: true } && Enum.IsDefined(First) && Enum.IsDefined(Second) && PressBinding.Parse(Both) != null
+    public bool Valid => Blender is { Valid: true } && SystemBindings is { Valid: true } && Enum.IsDefined(First) && Enum.IsDefined(Second) && PressBinding.Parse(Both) != null
         && Axes is { Length: 6 } && Axes.All(a => a is not null
             && PressBinding.Parse(a.Negative) != null && PressBinding.Parse(a.Positive) != null
             && Enum.IsDefined(a.Output) && Enum.IsDefined(a.Curve)
@@ -73,9 +74,9 @@ internal sealed class MouseProcessor(IMouseOutput output)
 
     private void Fire(MouseOptions options, Trigger trigger)
     {
-        var actions = options.SystemBindings;
-        if (actions.Radial == trigger) { RadialRequested?.Invoke(); return; }
-        if (actions.Desktop == trigger)
+        var action = options.SystemBindings.Get(trigger);
+        if (action == SystemCommand.Radial) { RadialRequested?.Invoke(); return; }
+        if (action == SystemCommand.Desktop)
         {
             options.Enabled = !options.Enabled;
             Array.Clear(_fraction);
@@ -83,8 +84,8 @@ internal sealed class MouseProcessor(IMouseOutput output)
             _pending.Clear();
             _steering = false;
         }
-        else if (actions.Plane == trigger) options.DominantPlane = !options.DominantPlane;
-        else if (actions.Axis == trigger) options.Dominant = !options.Dominant;
+        else if (action == SystemCommand.Plane) options.DominantPlane = !options.DominantPlane;
+        else if (action == SystemCommand.Axis) options.Dominant = !options.Dominant;
         else return;
         Toggled?.Invoke();
     }
