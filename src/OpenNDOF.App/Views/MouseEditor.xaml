@@ -29,7 +29,7 @@
                 <StackPanel x:Name="MousePanel">
                     <StackPanel x:Name="PhotoshopPanel" Visibility="Collapsed" Margin="0,0,0,16">
                         <TextBlock Text="Photoshop · Canvas controls" Style="{StaticResource BodyStrongTextBlockStyle}"/>
-                        <TextBlock Margin="0,6" TextWrapping="Wrap" Text="Slide to pan, lift or press to zoom, twist to resize the brush. Turn off Zoom with Scroll Wheel in Photoshop and keep the pointer over the canvas."/>
+                        <TextBlock Margin="0,6" TextWrapping="Wrap" Text="Slide to pan, lift or press to zoom, twist to resize the brush. Enable Scrubby Zoom in Photoshop and keep the pointer over the canvas. Reload defaults to upgrade older profiles."/>
                         <CheckBox Content="Blink fast when Photoshop shows Saving progress in the window title" IsChecked="{Binding BlinkOnSave}"/>
                         <WrapPanel Margin="0,6">
                             <ui:Button Content="Load Photoshop defaults" Click="PhotoshopDefaults"/>
@@ -62,8 +62,8 @@
                             <CheckBox Margin="0,0,16,0" Content="Reverse pan Y" IsChecked="{Binding Blender.FlipPanY}"/>
                             <CheckBox Margin="0,0,16,0" Content="Reverse zoom" IsChecked="{Binding Blender.FlipZoom}"/>
                             <CheckBox Margin="0,0,16,0" Content="Reverse pitch" IsChecked="{Binding Blender.FlipPitch}"/>
-                            <CheckBox Margin="0,0,16,0" Content="Reverse yaw" IsChecked="{Binding Blender.FlipYaw}"/>
-                            <CheckBox Margin="0,0,16,0" Content="Reverse roll" IsChecked="{Binding Blender.FlipRoll}"/>
+                            <CheckBox Margin="0,0,16,0" Content="Reverse roll" IsChecked="{Binding Blender.FlipYaw}"/>
+                            <CheckBox Margin="0,0,16,0" Content="Reverse yaw" IsChecked="{Binding Blender.FlipRoll}"/>
                         </WrapPanel>
                         <WrapPanel Margin="0,8">
                             <ui:Button Content="Save Blender profile" Appearance="Primary" Click="SaveMouse"/>

@@ -18,9 +18,9 @@ internal static class Photoshop
         DominantPlane = true,
         Axes =
         [
-            new() { Output = Output.Horizontal },
-            new() { Output = Output.Zoom, DeadZone = .18 },
-            new() { Output = Output.Vertical, Invert = true },
+            new() { Output = Output.PanX },
+            new() { Output = Output.ScrubZoom, DeadZone = .18 },
+            new() { Output = Output.PanY },
             new(),
             new() { Output = Output.BrushSize, DeadZone = .18 },
             new()

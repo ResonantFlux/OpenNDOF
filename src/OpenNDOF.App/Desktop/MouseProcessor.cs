@@ -2,7 +2,7 @@ using OpenNDOF.Core.Input;
 
 namespace OpenNDOF.App.Desktop;
 
-public enum Output { Disabled, MouseX, MouseY, Vertical, Horizontal, Press, Zoom, BrushSize }
+public enum Output { Disabled, MouseX, MouseY, Vertical, Horizontal, Press, Zoom, BrushSize, PanX, PanY, ScrubZoom, CtrlWheel }
 public enum Curve { Linear, Quadratic, Cubic }
 public enum ButtonTarget { Disabled, Left, Right, Middle }
 
@@ -55,6 +55,10 @@ public sealed record MouseOptions
 
 internal interface IMouseOutput
 {
+    bool BeginGesture(bool photoshop);
+    bool GestureFocused { get; }
+    void RestorePointer();
+    void WheelDelta(int delta);
     void Move(int x, int y);
     void Scroll(int ticks, bool horizontal);
     bool Key(int virtualKey, bool down);
@@ -63,7 +67,8 @@ internal interface IMouseOutput
 
 internal sealed class MouseProcessor(IMouseOutput output)
 {
-    private readonly double[] _fraction = new double[(int)Output.BrushSize + 1];
+    private readonly CanvasGesture _canvas = new(output);
+    private readonly double[] _fraction = new double[(int)Output.CtrlWheel + 1];
     private readonly PressBinding?[] _axisPress = new PressBinding?[6];
     private readonly PressBinding?[] _bindings = new PressBinding?[12];
     private readonly List<PressBinding> _pending = [];
@@ -151,7 +156,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
     private readonly List<int> _held = [];
     private readonly List<int> _wanted = [];
     private readonly ButtonPair _buttons = new();
-    public bool HasHeldButtons => _held.Count != 0;
+    public bool HasHeldButtons => _held.Count != 0 || _canvas.Active;
 
     public void Reset()
     {
@@ -199,6 +204,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
             _wanted.RemoveAll(id => id == 0);
         }
 
+        if (_canvas.Active && (options is not { Enabled: true } || _wanted.Count > 0) && !_canvas.Stop()) return;
         // Union all owners before releasing. Failed transitions retry on the next tick.
         ReleaseUnwanted();
         foreach (int id in _wanted)
@@ -237,7 +243,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
     }
 
     private static bool CursorAxis(AxisOptions axis) =>
-        axis.Output is Output.MouseX or Output.MouseY && axis.Sensitivity > 0;
+        axis.Output is Output.MouseX or Output.MouseY or Output.PanX or Output.PanY && axis.Sensitivity > 0;
 
     // Apply the center dead zone along the stick direction. A small correction
     // perpendicular to a large deflection then contributes immediately.
@@ -265,7 +271,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
         _buttons.Advance(seconds);
         ButtonEdges(options);
         ReadOnlySpan<double> values = [sensor.Tx, sensor.Ty, sensor.Tz, sensor.Rx, sensor.Ry, sensor.Rz];
-        Span<double> rates = stackalloc double[(int)Output.BrushSize + 1];
+        Span<double> rates = stackalloc double[(int)Output.CtrlWheel + 1];
         rates.Clear();
         Span<double> shaped = stackalloc double[6];
         int winner = 0;
@@ -316,6 +322,9 @@ internal sealed class MouseProcessor(IMouseOutput output)
         }
         SyncPresses(options);
 
+        if (_held.Count == 0 && _pending.Count == 0 && rates[(int)Output.BrushSize] == 0)
+            _canvas.Advance(rates, seconds);
+        else if (!_canvas.Stop()) return;
         foreach (var macro in _pending) Play(macro);
         _pending.Clear();
 

@@ -54,7 +54,7 @@ public partial class MouseEditor : UserControl
         MouseStatus.Text = "";
         MousePanel.DataContext = _draft;
         string[] labels = ["Tx · Left / right", "Ty · Up / down", "Tz · Forward / back",
-                           "Rx · Pitch", "Ry · Yaw", "Rz · Roll"];
+                           "Rx · Pitch", "Ry · Roll", "Rz · Yaw"];
         BlenderPanel.Visibility = name.Equals("Blender", StringComparison.OrdinalIgnoreCase)
             ? Visibility.Visible : Visibility.Collapsed;
         MouseAxes.ItemsSource = new[] { 2, 0, 1, 3, 4, 5 }

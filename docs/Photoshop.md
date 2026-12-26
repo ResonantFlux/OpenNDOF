@@ -1,25 +1,33 @@
 # Photoshop on Windows
 
-Open **Applications → Photoshop**. The first time, click **Save Photoshop profile**
-to activate the preset. If you already have a saved profile, **Load Photoshop defaults**
-previews the replacement. Save to apply it or switch away to discard the draft.
-**Revert to General** removes the override.
+1. In Photoshop, enable **Use Graphics Processor** in Performance preferences
+   and **Animated Zoom** in Tools preferences. Select Zoom (Z) and check
+   **Scrubby Zoom** in the options bar. Return to your usual tool.
+2. In Bridge, open **Applications → Photoshop → Load Photoshop defaults** and
+   click **Save Photoshop profile**. This replaces any custom Photoshop assignments.
+   To keep custom settings, manually assign the first three outputs below
+   and turn off Tz inversion if upgrading from Preview 10.
+3. Place the pointer over the image, away from panels or text fields.
+   Try a test document first. The preset simulates left drags and depends
+   on Photoshop accepting its temporary tool shortcuts.
 
-| Motion | Default |
-| --- | --- |
-| Lift / press (Ty) | Zoom in / out with Ctrl and the plus or minus key |
-| Left / right (Tx) | Pan with horizontal wheel events |
-| Forward / back (Tz) | Pan with vertical wheel events |
-| Twist (Ry) | Change brush size with the bracket keys |
-| Pitch, roll, individual buttons and both together | Disabled |
+| Motion | Output | Gesture |
+| --- | --- | --- |
+| Lift / press (Ty) | Photoshop scrub zoom | Ctrl+Space and horizontal drag |
+| Left / right (Tx) | Photoshop pan X | Space and horizontal drag |
+| Forward / back (Tz) | Photoshop pan Y | Space and vertical drag |
+| Twist (Ry, Roll) | Brush size | Bracket keys |
+| Pitch, Rz (Yaw), buttons and chord | Disabled | |
 
-Keep the pointer over the image. Turn off **Preferences → Tools → Zoom with Scroll Wheel**
-in Photoshop. If the image fits the window, zoom in or enable **Overscroll**.
-The preset uses dominant axis and dominant plane together to allow diagonal
+To try wheel zoom, assign **Zoom (Ctrl + wheel)** to Ty. Bridge sends small
+wheel deltas. Photoshop decides how to interpret them and may step or scroll.
+Scrubby Zoom is the default for continuous magnification.
+
+The pointer returns to its starting point after a drag. If it reaches a screen
+edge, center the cap and start again. If the image fits the window, zoom in
+or enable **Overscroll**. Dominant axis and dominant plane allow diagonal
 panning and reduce accidental zoom and brush changes. Adjust sensitivity for
-repeat speed. Invert any reversed axis. The shortcuts assume default US keys
-and a focused canvas. Other keyboard layouts, customized shortcuts, text
-fields and dialogs may respond differently.
+speed and invert any reversed axis. The brush shortcuts assume US keys.
 
 ## Physical checks
 

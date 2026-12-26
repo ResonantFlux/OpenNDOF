@@ -182,7 +182,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource AxisLabel}" Text="RY  Scale (Yaw)"/>
+                        <TextBlock Style="{StaticResource AxisLabel}" Text="RY  Scale (Roll)"/>
                         <Slider Grid.Column="1" Minimum="0" Maximum="5"
                                 Value="{Binding ScaleRy, Mode=TwoWay}" Margin="8,0"/>
                         <TextBlock Grid.Column="2" Style="{StaticResource AxisValue}"
@@ -195,7 +195,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource AxisLabel}" Text="RZ  Scale (Roll)"/>
+                        <TextBlock Style="{StaticResource AxisLabel}" Text="RZ  Scale (Yaw)"/>
                         <Slider Grid.Column="1" Minimum="0" Maximum="5"
                                 Value="{Binding ScaleRz, Mode=TwoWay}" Margin="8,0"/>
                         <TextBlock Grid.Column="2" Style="{StaticResource AxisValue}"

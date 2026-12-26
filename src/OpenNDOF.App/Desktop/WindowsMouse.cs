@@ -76,6 +76,45 @@ internal sealed class WindowsMouse : IMouseOutput
         return SendInput(1, ref input, Marshal.SizeOf<Input>()) == 1;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    private Point _origin;
+    private nint _window;
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+
+    public bool BeginGesture(bool photoshop)
+    {
+        if (GetAsyncKeyState(1) < 0 || GetAsyncKeyState(17) < 0 || GetAsyncKeyState(32) < 0) return false;
+        _window = GetForegroundWindow();
+        if (!photoshop) return _window != 0;
+        if (_window == 0 || !GetCursorPos(out _origin) ||
+            GetAncestor(WindowFromPoint(_origin), 2) != _window) return false;
+        GetWindowThreadProcessId(_window, out int pid);
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return Photoshop.Matches(process.ProcessName);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    public bool GestureFocused => _window == GetForegroundWindow();
+
+    public void RestorePointer()
+    {
+        if (_window == GetForegroundWindow()) SetCursorPos(_origin.X, _origin.Y);
+    }
+
+    public void WheelDelta(int delta) => Send(0x0800u, data: delta);
     public void Move(int x, int y) => Send(0x0001, x, y);
     public void Scroll(int ticks, bool horizontal) => Send(horizontal ? 0x1000u : 0x0800u, data: ticks * 120);
     public bool Button(ButtonTarget target, bool down) => target switch

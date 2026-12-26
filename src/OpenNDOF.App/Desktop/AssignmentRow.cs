@@ -8,7 +8,7 @@ public sealed class AssignmentRow : INotifyPropertyChanged
 {
     private static readonly string[] Commands =
         ["", "Toggle desktop mouse", "Toggle dominant plane", "Toggle dominant axis", "Open Radial menu"];
-    private static readonly string[] AxisOutputs = ["Disabled", "Mouse X", "Mouse Y", "Vertical scroll", "Horizontal scroll", "Press", "Zoom (Ctrl +/−)", "Brush size ([ / ])"];
+    private static readonly string[] AxisOutputs = ["Disabled", "Mouse X", "Mouse Y", "Vertical scroll", "Horizontal scroll", "Press", "Zoom (Ctrl +/−)", "Brush size ([ / ])", "Photoshop pan X", "Photoshop pan Y", "Photoshop scrub zoom", "Zoom (Ctrl + wheel)"];
     private static readonly string[] Clicks = ["Disabled", "Mouse left", "Mouse right", "Mouse middle"];
     private readonly MouseOptions _options;
     private readonly Trigger _input;

@@ -6,7 +6,11 @@ public class MouseTests
 {
     private sealed class Recorder : IMouseOutput
     {
-        public int X, Y, Vertical, Horizontal;
+        public int X, Y, Vertical, Horizontal, Delta, Restores;
+        public bool GestureFocused { get; set; } = true;
+        public bool BeginGesture(bool photoshop) => true;
+        public void RestorePointer() => Restores++;
+        public void WheelDelta(int delta) => Delta += delta;
         public List<(int, bool)> KeyEvents = [];
         public bool Key(int virtualKey, bool down)
         {
@@ -33,33 +37,75 @@ public class MouseTests
     private static readonly SensorState Full = new(1, 1, 1, 1, 1, 1);
 
     [Fact]
-    public void PhotoshopPanUsesBothWheelsAndIgnoresTiltAndButtons()
+    public void PhotoshopHandPansDiagonallyAndReleasesAtCenter()
     {
         var app = Photoshop.Defaults();
         Assert.True(app.Valid && app.Enabled && app.BlinkOnSave);
         Assert.Equal(ButtonTarget.Disabled, app.First);
         Assert.Equal(ButtonTarget.Disabled, app.Second);
         Assert.Equal("None", app.Both);
-        _mouse.Advance(app, new(1, .2, -1, 1, .2, 1), .25);
-        Assert.Equal(3, _sink.Vertical);
-        Assert.Equal(3, _sink.Horizontal);
-        _mouse.Advance(app, new(0, 0, 0, 1, 0, 1), .25);
-        Assert.Empty(_sink.KeyEvents);
-        Assert.Equal((0, 0), (_sink.X, _sink.Y));
+        _mouse.Advance(app, new(1, .2, -1, 1, .2, 1), .1);
+        Assert.True(_sink.X > 0 && _sink.Y < 0);
+        Assert.Equal((0, 0), (_sink.Vertical, _sink.Horizontal));
+        _mouse.Advance(app, new(0, 0, 0, 1, 0, 1), .1);
+        Assert.Equal([(32, true), (32, false)], _sink.KeyEvents);
+        Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+        Assert.Equal(1, _sink.Restores);
     }
 
     [Fact]
-    public void PhotoshopStepsReleaseAndReverse()
+    public void ScrubReversesWithoutReclickingAndReleasesBeforeBrush()
     {
         var app = Photoshop.Defaults();
-        _mouse.Advance(app, new(0, 1, 0, 0, 0, 0), .01);
-        _mouse.Advance(app, new(0, -1, 0, 0, 0, 0), .01);
+        _mouse.Advance(app, new(0, 1, 0, 0, 0, 0), .008);
+        Assert.Empty(_sink.Events);
+        _mouse.Advance(app, new(0, 1, 0, 0, 0, 0), .1);
+        Assert.True(_sink.X > 0);
+        _mouse.Advance(app, new(0, -1, 0, 0, 0, 0), .1);
+        Assert.Equal(0, _sink.X);
+        Assert.Single(_sink.Events);
         _mouse.Advance(app, new(0, 0, 0, 0, 1, 0), .1);
         _mouse.Advance(app, new(0, 0, 0, 0, -1, 0), .01);
-        Assert.Equal(new[] {17, 0xBB, 17, 0xBD, 0xDD, 0xDD, 0xDB},
+        Assert.Equal(new[] {17, 32, 0xDD, 0xDD, 0xDB},
             _sink.KeyEvents.Where(k => k.Item2).Select(k => k.Item1));
         foreach (var group in _sink.KeyEvents.GroupBy(k => k.Item1))
             Assert.Equal(group.Count(k => k.Item2), group.Count(k => !k.Item2));
+        Assert.False(_mouse.HasHeldButtons);
+    }
+
+    [Fact]
+    public void HighResolutionCtrlWheelAccumulatesSmallDeltas()
+    {
+        var app = Photoshop.Defaults();
+        app.Axes[1].Output = Output.CtrlWheel;
+        for (int i = 0; i < 10; i++)
+            _mouse.Advance(app, new(0, 1, 0, 0, 0, 0), .008);
+        Assert.Equal(57, _sink.Delta);
+        Assert.Empty(_sink.Events);
+        _mouse.Reset();
+        Assert.Equal([(17, true), (17, false)], _sink.KeyEvents);
+    }
+
+    [Fact]
+    public void FocusLossDuringToolActivationCancelsBeforeClick()
+    {
+        var app = Photoshop.Defaults();
+        var motion = new SensorState(0, 1, 0, 0, 0, 0);
+        _mouse.Advance(app, motion, .008);
+        _sink.GestureFocused = false;
+        _mouse.Advance(app, motion, .1);
+        Assert.Empty(_sink.Events);
+        Assert.False(_mouse.HasHeldButtons);
+    }
+
+    [Fact]
+    public void ResetDuringScrubReleasesDragAndModifiers()
+    {
+        _mouse.Advance(Photoshop.Defaults(), new(0, 1, 0, 0, 0, 0), .1);
+        _mouse.Reset();
+        Assert.Equal([(17, true), (32, true), (32, false), (17, false)], _sink.KeyEvents);
+        Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+        Assert.False(_mouse.HasHeldButtons);
     }
 
     [Theory]
