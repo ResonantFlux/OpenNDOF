@@ -28,6 +28,8 @@ public sealed record AxisOptions
 
 public sealed record MouseOptions
 {
+    public SystemActions SystemBindings { get; set; } = new();
+    internal bool Listening => Enabled || SystemBindings.Any;
     public bool Enabled { get; set; }
     public bool DominantPlane { get; set; }
     public bool Dominant { get; set; }
@@ -40,9 +42,9 @@ public sealed record MouseOptions
         new() { Output = Output.MouseY }, new(), new(), new()
     ];
 
-    public MouseOptions Snapshot() => this with { Axes = Axes.Select(a => a with { }).ToArray() };
+    public MouseOptions Snapshot() => this with { SystemBindings = SystemBindings with { }, Axes = Axes.Select(a => a with { }).ToArray() };
 
-    public bool Valid => Enum.IsDefined(First) && Enum.IsDefined(Second) && PressBinding.Parse(Both) != null
+    public bool Valid => SystemBindings is { Valid: true } && Enum.IsDefined(First) && Enum.IsDefined(Second) && PressBinding.Parse(Both) != null
         && Axes is { Length: 6 } && Axes.All(a => a is not null
             && PressBinding.Parse(a.Negative) != null && PressBinding.Parse(a.Positive) != null
             && Enum.IsDefined(a.Output) && Enum.IsDefined(a.Curve)
@@ -64,6 +66,53 @@ internal sealed class MouseProcessor(IMouseOutput output)
     private readonly PressBinding?[] _bindings = new PressBinding?[12];
     private readonly List<PressBinding> _pending = [];
     private bool _steering;
+    private readonly Trigger[] _latched = new Trigger[6];
+    private int _previousButtons;
+    public event Action? Toggled;
+    public event Action? RadialRequested;
+
+    private void Fire(MouseOptions options, Trigger trigger)
+    {
+        var actions = options.SystemBindings;
+        if (actions.Radial == trigger) { RadialRequested?.Invoke(); return; }
+        if (actions.Desktop == trigger)
+        {
+            options.Enabled = !options.Enabled;
+            Array.Clear(_fraction);
+            Array.Clear(_axisPress);
+            _pending.Clear();
+            _steering = false;
+        }
+        else if (actions.Plane == trigger) options.DominantPlane = !options.DominantPlane;
+        else if (actions.Axis == trigger) options.Dominant = !options.Dominant;
+        else return;
+        Toggled?.Invoke();
+    }
+
+    private void ButtonEdges(MouseOptions options)
+    {
+        int mask = _buttons.Combined != null ? 4 : _buttons.IndividualMask;
+        int edges = mask & ~_previousButtons;
+        _previousButtons = mask;
+        if ((edges & 1) != 0) Fire(options, Trigger.First);
+        if ((edges & 2) != 0) Fire(options, Trigger.Second);
+        if ((edges & 4) != 0) Fire(options, Trigger.Both);
+    }
+
+    // Evaluate before dominance so a control can turn off the filter that hides it.
+    private bool SystemAxis(MouseOptions options, int index, double value, double raw)
+    {
+        bool positive = options.Axes[index].Invert ? raw < 0 : raw > 0;
+        var trigger = (Trigger)((int)Trigger.TxMinus + 2 * index + (positive ? 1 : 0));
+        bool assigned = options.SystemBindings.Uses(trigger);
+        if (_latched[index] != trigger || Math.Abs(value) < .35) _latched[index] = Trigger.None;
+        if (assigned && _latched[index] == Trigger.None && Math.Abs(value) >= .5)
+        {
+            _latched[index] = trigger;
+            Fire(options, trigger);
+        }
+        return assigned;
+    }
 
     private PressBinding Binding(int i, AxisOptions axis, double value)
     {
@@ -84,18 +133,27 @@ internal sealed class MouseProcessor(IMouseOutput output)
         _pending.Clear();
         Array.Clear(_fraction);
         Array.Clear(_axisPress);
+        Array.Clear(_latched);
+        _previousButtons = 0;
         SetButtons(null, KeyboardState.Empty);
     }
 
     public void SetButtons(MouseOptions? options, KeyboardState keys)
     {
         var previous = _buttons.Combined;
-        if (options is { Enabled: true })
-            _buttons.Update(options.Both, keys, () => SyncPresses(options));
-        else
-            _buttons.Reset();
+        if (options is { Listening: true })
+        {
+            bool pair = options.SystemBindings.Uses(Trigger.Both);
+            _buttons.Update(pair || !options.Enabled ? "None" : options.Both, keys, () =>
+            {
+                ButtonEdges(options);
+                SyncPresses(options);
+            }, pair);
+            ButtonEdges(options);
+        }
+        else _buttons.Reset();
         SyncPresses(options);
-        if (previous == null && _buttons.Combined is { Steps.Length: > 1 } macro)
+        if (options is { Enabled: true } && previous == null && _buttons.Combined is { Steps.Length: > 1 } macro)
             Play(macro);
     }
 
@@ -107,8 +165,8 @@ internal sealed class MouseProcessor(IMouseOutput output)
         _wanted.Clear();
         if (options is { Enabled: true })
         {
-            if ((_buttons.IndividualMask & 1) != 0) _wanted.Add(-(int)options.First);
-            if ((_buttons.IndividualMask & 2) != 0) _wanted.Add(-(int)options.Second);
+            if (!options.SystemBindings.Uses(Trigger.First) && (_buttons.IndividualMask & 1) != 0) _wanted.Add(-(int)options.First);
+            if (!options.SystemBindings.Uses(Trigger.Second) && (_buttons.IndividualMask & 2) != 0) _wanted.Add(-(int)options.Second);
             if (_buttons.Combined is { Steps.Length: 1 } pair) _wanted.AddRange(pair.Steps[0]);
             foreach (var binding in _axisPress)
                 if (binding is { Steps.Length: 1 }) _wanted.AddRange(binding.Steps[0]);
@@ -177,23 +235,30 @@ internal sealed class MouseProcessor(IMouseOutput output)
 
     public void Advance(MouseOptions options, SensorState sensor, double seconds)
     {
-        if (!options.Enabled || seconds <= 0) return;
+        if (!options.Listening || seconds <= 0) return;
         _buttons.Advance(seconds);
+        ButtonEdges(options);
         ReadOnlySpan<double> values = [sensor.Tx, sensor.Ty, sensor.Tz, sensor.Rx, sensor.Ry, sensor.Rz];
         Span<double> rates = stackalloc double[5];
         rates.Clear();
         Span<double> shaped = stackalloc double[6];
         int winner = 0;
+        bool stick = options.DominantPlane && CursorAxis(options.Axes[0]) && CursorAxis(options.Axes[2]);
+        if (stick) ShapeStick(options, values, shaped);
         for (int i = 0; i < values.Length; i++)
         {
             var axis = options.Axes[i];
-            double v = axis.Output == Output.Disabled ? 0 : axis.Shape(values[i]);
-            if (axis.Output == Output.Press && Binding(i, axis, v).Steps.Length == 0)
-                v = 0;
-            shaped[i] = v;
+            double v = axis.Shape(values[i]);
+            if (SystemAxis(options, i, v, values[i]) || axis.Output == Output.Disabled ||
+                (axis.Output == Output.Press && Binding(i, axis, v).Steps.Length == 0))
+                shaped[i] = 0;
+            else if (!stick || i is not (0 or 2)) shaped[i] = v;
         }
-        bool stick = options.DominantPlane && CursorAxis(options.Axes[0]) && CursorAxis(options.Axes[2]);
-        if (stick) ShapeStick(options, values, shaped);
+        if (!options.Enabled)
+        {
+            SyncPresses(options);
+            return;
+        }
         for (int i = 1; i < shaped.Length; i++)
         {
             if (Math.Abs(shaped[i]) > Math.Abs(shaped[winner])) winner = i;

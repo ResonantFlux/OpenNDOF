@@ -7,7 +7,31 @@ namespace OpenNDOF.App.Desktop;
 
 public sealed class DesktopMouse : IDisposable
 {
-    private readonly string _fileName;
+    private readonly ApplicationProfiles _profiles;
+    private readonly IForegroundSource? _foreground;
+    private string _process = "";
+    private string _active = "";
+    public string LastExternal { get; private set; } = "";
+    public string ActiveName => _active.Length == 0 ? "General" : _active;
+    public string LastProfile
+    {
+        get
+        {
+            lock (_gate)
+            {
+                string key = _profiles.Resolve(LastExternal);
+                var settings = _profiles.Runtime(key);
+                string name = key == "" ? "General" : key;
+                return $"{name} · Desktop mouse {(settings.Enabled ? "on" : "off")}";
+            }
+        }
+    }
+    public string ActionStatus { get; private set; } = "";
+    public event Action? Changed;
+    public event Action<string, MouseOptions>? Toggled;
+    public string[] Applications { get { lock (_gate) return _profiles.Names; } }
+    public bool HasProfile(string name) { lock (_gate) return _profiles.Contains(name); }
+
 
     private readonly IDeviceInput _device;
     private readonly MouseProcessor _processor;
@@ -23,32 +47,69 @@ public sealed class DesktopMouse : IDisposable
 
     internal DesktopMouse(IDeviceInput device, IMouseOutput output, string fileName)
     {
-        _fileName = fileName;
+        _profiles = new(fileName);
+        _foreground = device as IForegroundSource;
         _processor = new(output);
         _device = device;
         _timer = new Timer(Tick);
         device.ConnectionChanged += Connection;
-        try
-        {
-            if (File.Exists(_fileName) &&
-                JsonSerializer.Deserialize<MouseOptions>(File.ReadAllText(_fileName)) is { Valid: true } saved)
-                Apply(saved);
-        }
+        try { _profiles.Load(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             Trace.TraceWarning(ex.Message);
         }
+        _processor.Toggled += () =>
+        {
+            Toggled?.Invoke(_active, _options.Snapshot());
+            Changed?.Invoke();
+        };
+        _processor.RadialRequested += () =>
+        {
+            ActionStatus = RadialMenu.Open();
+            Changed?.Invoke();
+        };
+        lock (_gate)
+        {
+            if (_foreground != null) _foreground.ForegroundAppChanged += ForegroundChanged;
+            Select(ApplicationProfiles.Normalize(_foreground?.CurrentApp ?? ""));
+        }
     }
 
-    public MouseOptions Edit() => _options.Snapshot();
-
-    public string? SaveDraft(MouseOptions draft)
+    private void ForegroundChanged(object? sender, string process)
     {
-        if (PressBinding.Parse(draft.Both) == null)
+        lock (_gate) { if (!_disposed) Select(ApplicationProfiles.Normalize(process)); }
+    }
+
+    private void Select(string process)
+    {
+        _process = process;
+        if (_process.Length > 0 && !_process.Equals("OpenNDOF.App", StringComparison.OrdinalIgnoreCase))
+            LastExternal = _process;
+        _active = _profiles.Resolve(_process);
+        var next = _profiles.Runtime(_active);
+        if (!ReferenceEquals(next, _options)) Apply(next);
+        Changed?.Invoke();
+    }
+
+    public MouseOptions Edit(string name = "")
+    {
+        lock (_gate) return _profiles.Runtime(_profiles.Resolve(name)).Snapshot();
+    }
+
+    public void Remove(string name) => Store(name, null);
+
+    public string? SaveDraft(MouseOptions draft, string name = "")
+    {
+        string Reject(string reason)
         {
-            if (!draft.Enabled && _options.Enabled) Save(_options with { Enabled = false });
-            return "Check Both buttons. Try Mouse middle or Ctrl+S.";
+            // Invalid edits must never prevent stopping an already active mapping.
+            if (!draft.Enabled && HasProfile(name) && Edit(name).Enabled)
+                Store(name, Edit(name) with { Enabled = false });
+            return reason;
         }
+        if (!draft.SystemBindings.Valid) return Reject("Choose a different input for each system action.");
+        if (PressBinding.Parse(draft.Both) == null)
+            return Reject("Check Both buttons. Try Mouse middle or Ctrl+S.");
         string[] names = ["Tx", "Ty", "Tz", "Rx", "Ry", "Rz"];
         for (int i = 0; i < draft.Axes.Length; i++)
         {
@@ -56,30 +117,30 @@ public sealed class DesktopMouse : IDisposable
             string? invalid = PressBinding.Parse(axis.Negative) == null ? "negative" :
                               PressBinding.Parse(axis.Positive) == null ? "positive" : null;
             if (invalid == null) continue;
-            // Keep the last valid mappings, but always honor a request to stop.
-            if (!draft.Enabled && _options.Enabled) Save(_options with { Enabled = false });
-            return $"Check {names[i]} {invalid}. Use Ctrl+S or Ctrl+A, Ctrl+C.";
+            return Reject($"Check {names[i]} {invalid}. Use Ctrl+S or Ctrl+A, Ctrl+C.");
         }
-        Save(draft);
+        Store(name, draft);
         return null;
     }
 
-    public void Save(MouseOptions options)
+    public void Save(MouseOptions options) => Store("", options);
+
+    private void Store(string name, MouseOptions? options)
     {
-        if (!options.Valid) throw new ArgumentException("Invalid mouse settings.");
-        Apply(options.Snapshot());
-        Directory.CreateDirectory(Path.GetDirectoryName(_fileName)!);
-        File.WriteAllText(_fileName + ".tmp", JsonSerializer.Serialize(_options));
-        File.Move(_fileName + ".tmp", _fileName, true);
+        lock (_gate)
+        {
+            try { _profiles.Store(name, options); }
+            finally { Select(_process); }
+        }
     }
 
     private void Apply(MouseOptions options)
     {
         lock (_gate)
         {
-            if (_options.Enabled != options.Enabled)
+            if (_options.Listening != options.Listening)
             {
-                if (options.Enabled)
+                if (options.Listening)
                 {
                     _device.UnscaledSensorUpdated += Sensor;
                     _device.KeyboardUpdated += Buttons;
@@ -105,7 +166,7 @@ public sealed class DesktopMouse : IDisposable
         _processor.Reset();
         _sensor = SensorState.Zero;
         _last = Stopwatch.GetTimestamp();
-        bool active = _options.Enabled && _device.IsConnected;
+        bool active = _options.Listening && _device.IsConnected;
         if (active) _timer.Change(8, 8);
         else ScheduleReleaseRetry();
     }
@@ -118,7 +179,7 @@ public sealed class DesktopMouse : IDisposable
     {
         lock (_gate)
         {
-            if (!_disposed && _options.Enabled && _device.IsConnected)
+            if (!_disposed && _options.Listening && _device.IsConnected)
                 _sensor = sample;
         }
     }
@@ -127,7 +188,7 @@ public sealed class DesktopMouse : IDisposable
     {
         lock (_gate)
         {
-            if (!_disposed && _options.Enabled && _device.IsConnected)
+            if (!_disposed && _options.Listening && _device.IsConnected)
                 _processor.SetButtons(_options, keys);
         }
     }
@@ -137,7 +198,7 @@ public sealed class DesktopMouse : IDisposable
         lock (_gate)
         {
             if (_disposed) return;
-            if (!_options.Enabled || !_device.IsConnected)
+            if (!_options.Listening || !_device.IsConnected)
             {
                 _processor.Reset();
                 ScheduleReleaseRetry();
@@ -158,6 +219,7 @@ public sealed class DesktopMouse : IDisposable
             if (_disposed) return;
             _disposed = true;
             _timer.Dispose();
+            if (_foreground != null) _foreground.ForegroundAppChanged -= ForegroundChanged;
             _device.UnscaledSensorUpdated -= Sensor;
             _device.KeyboardUpdated -= Buttons;
             _device.ConnectionChanged -= Connection;

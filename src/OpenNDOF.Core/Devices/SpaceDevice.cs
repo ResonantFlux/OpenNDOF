@@ -10,7 +10,7 @@ namespace OpenNDOF.Core.Devices;
 /// Connects to a supported 6-DOF HID device, parses its reports,
 /// and exposes live <see cref="SensorState"/> and <see cref="KeyboardState"/>.
 /// </summary>
-public sealed class SpaceDevice : ObservableObject, IDeviceInput, IDisposable
+public sealed class SpaceDevice : ObservableObject, IDeviceInput, IForegroundSource, IDisposable
 {
     private readonly IHidController      _hid;
     private readonly ProfileManager     _profiles;
@@ -27,6 +27,13 @@ public sealed class SpaceDevice : ObservableObject, IDeviceInput, IDisposable
     private SensorState       _sensor   = SensorState.Zero;
     private KeyboardState     _keyboard = KeyboardState.Empty;
     private string            _activeProfile = "default";
+
+    public string CurrentApp => _appMonitor.CurrentApp;
+    public event EventHandler<string>? ForegroundAppChanged
+    {
+        add => _appMonitor.ForegroundAppChanged += value;
+        remove => _appMonitor.ForegroundAppChanged -= value;
+    }
 
     public NavigatorLight? Light { get; private set; }
     public SupportedDevice?  DeviceInfo      { get => _deviceInfo;    private set => SetProperty(ref _deviceInfo, value); }

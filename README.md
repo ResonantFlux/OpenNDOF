@@ -82,6 +82,8 @@ installer is attached to the latest versioned Continuous build release
 
 ### Desktop mouse
 
+See [Applications and system actions](docs/Applications.md) for automatic profile switching and Radial integration.
+
 For optional mouse movement, scrolling and dragging, see the [desktop mouse guide](docs/DesktopMouse.md). Emulation is off by default.
 For the SpaceNavigator for Notebooks LED ring and local alerts, see [Lighting](docs/Lighting.md).
 

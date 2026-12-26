@@ -38,6 +38,25 @@ internal sealed class WindowsMouse : IMouseOutput
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, ref Input input, int size);
 
+    [DllImport("user32.dll", EntryPoint = "SendInput")]
+    private static extern uint SendBatch(uint count, [In] Input[] inputs, int size);
+
+    // ResonantFlux/Radial uses SC029 & r. Send the physical prefix, independent of layout.
+    internal static bool SendRadialShortcut()
+    {
+        static Input Stroke(ushort key, ushort scan, uint flags) => new()
+        {
+            Type = 1, Data = new() { Keyboard = new() { VirtualKey = key, Scan = scan, Flags = flags } }
+        };
+        Input[] keys = [Stroke(0, 0x29, 8), Stroke(0x52, 0x13, 0),
+                        Stroke(0x52, 0x13, 2), Stroke(0, 0x29, 10)];
+        int size = Marshal.SizeOf<Input>();
+        uint sent = SendBatch(4, keys, size);
+        if (sent == 2) SendInput(1, ref keys[2], size);
+        if (sent is > 0 and < 4) SendInput(1, ref keys[3], size);
+        return sent == 4;
+    }
+
     private static bool Send(uint flags, int x = 0, int y = 0, int data = 0)
     {
         var input = new Input();

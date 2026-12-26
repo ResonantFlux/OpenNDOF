@@ -58,6 +58,7 @@ public partial class App : Application
         services.AddSingleton<MainWindow>();
         services.AddTransient<Views.DashboardView>();
         services.AddTransient<Views.ConfigurationView>();
+        services.AddTransient<Views.ApplicationsView>();
         services.AddTransient<Views.TestInputView>();
         services.AddTransient<Views.LcdView>();
         services.AddTransient<Views.AboutView>();

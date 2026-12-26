@@ -125,9 +125,17 @@ public class MouseTests
         Assert.False(saved.Valid);
     }
 
-    private sealed class Device : IDeviceInput
+    private sealed class Device : IDeviceInput, IForegroundSource
     {
         public bool IsConnected { get; private set; } = true;
+        public string CurrentApp { get; private set; } = "";
+        public event EventHandler<string>? ForegroundAppChanged;
+        public void Focus(string name)
+        {
+            CurrentApp = name;
+            ForegroundAppChanged?.Invoke(this, name);
+        }
+        public void Keys(params int[] keys) => KeyboardUpdated?.Invoke(this, new(keys));
         public event EventHandler<SensorState>? UnscaledSensorUpdated;
         public event EventHandler<KeyboardState>? KeyboardUpdated;
         public event EventHandler? ConnectionChanged;
@@ -384,5 +392,147 @@ public class MouseTests
         Assert.Equal("None", JsonSerializer.Deserialize<MouseOptions>("{}")!.Both);
         saved.Both = "Ctrl+";
         Assert.False(saved.Valid);
+    }
+
+    [Fact]
+    public void ForegroundChangesReleaseDragsAndRestoreSavedMappings()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var device = new Device();
+        try
+        {
+            File.WriteAllText(path, """{"Enabled":true,"First":1}""");
+            using (var service = new DesktopMouse(device, _sink, path))
+            {
+                var app = service.Edit("Blender");
+                app.First = ButtonTarget.Middle;
+                app.Axes[0].Sensitivity = 3;
+                Assert.Null(service.SaveDraft(app, "Blender"));
+                Assert.Equal(1, service.Edit().Axes[0].Sensitivity);
+                device.Keys(0);
+                device.Focus(@"C:\Apps\BLENDER.EXE");
+                Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+                device.Keys();
+                device.Keys(0);
+                device.Focus("photoshop");
+                Assert.Equal("General", service.ActiveName);
+                Assert.Equal([(ButtonTarget.Middle, true), (ButtonTarget.Middle, false)], _sink.Events.TakeLast(2));
+            }
+            device.Focus("blender");
+            using var next = new DesktopMouse(device, _sink, path);
+            Assert.Equal("blender", next.ActiveName);
+            Assert.Equal(3, next.Edit("BLENDER").Axes[0].Sensitivity);
+            next.Remove("Blender");
+            Assert.Equal("General", next.ActiveName);
+            Assert.Equal(ButtonTarget.Left, next.Edit("Blender").First);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SystemButtonsOverrideClicksAndWorkWhileMouseIsDisabled()
+    {
+        _settings.SystemBindings.Desktop = Trigger.First;
+        _settings.SystemBindings.Axis = Trigger.Second;
+        _mouse.SetButtons(_settings, new([0]));
+        Assert.True(_settings.Enabled);
+        _mouse.SetButtons(_settings, new([0, 1]));
+        _mouse.Advance(_settings, SensorState.Zero, .2);
+        Assert.True(_settings.Enabled && _settings.Dominant);
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        _mouse.SetButtons(_settings, new([0]));
+        Assert.False(_settings.Enabled);
+        Assert.Empty(_sink.Events);
+    }
+
+    [Fact]
+    public void SystemAxisLatchesUntilReleaseAndSuppressesNormalOutput()
+    {
+        _settings.SystemBindings.Desktop = Trigger.TxPlus;
+        _settings.SystemBindings.Plane = Trigger.RzMinus;
+        for (int i = 0; i < 10; i++)
+            _mouse.Advance(_settings, new(.7, 0, 0, 0, 0, -.8), .01);
+        Assert.True(_settings.Enabled && _settings.DominantPlane);
+        Assert.Equal(0, _sink.X);
+        _mouse.Advance(_settings, new(-.8, 0, 0, 0, 0, 0), .01);
+        Assert.Equal(-8, _sink.X);
+        _mouse.Advance(_settings, Full, .01);
+        Assert.False(_settings.Enabled);
+    }
+
+    [Fact]
+    public void CombinedRadialHasPriorityAndTriggersOnce()
+    {
+        int count = 0;
+        _mouse.RadialRequested += () => count++;
+        _settings.Enabled = true;
+        _settings.SystemBindings.Radial = Trigger.Both;
+        _settings.SystemBindings.Plane = Trigger.First;
+        _settings.Both = "Mouse middle";
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.SetButtons(_settings, new([0, 1]));
+        _mouse.Advance(_settings, SensorState.Zero, .1);
+        _mouse.SetButtons(_settings, new([1]));
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        Assert.Equal(1, count);
+        Assert.False(_settings.DominantPlane);
+        Assert.Empty(_sink.Events);
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        Assert.True(_settings.DominantPlane);
+        _settings.SystemBindings.Axis = Trigger.First;
+        Assert.False(_settings.Valid);
+    }
+
+    [Theory]
+    [InlineData(@"C:\AHK\Radial.ahk - AutoHotkey v1.1.37.02", true)]
+    [InlineData(@"C:\GoldenRatio.ahk - AutoHotkey v1.1.33", true)]
+    [InlineData(@"C:\OtherRadial.ahk - AutoHotkey v1.1.33", false)]
+    public void RadialScriptDetection(string title, bool matches) =>
+        Assert.Equal(matches, RadialMenu.Matches(title));
+
+    [Fact]
+    public void RuntimeTogglesStayInTheirOwnProfileAndDoNotChangeSavedDefaults()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var device = new Device();
+        try
+        {
+            using (var service = new DesktopMouse(device, _sink, path))
+            {
+                var app = service.Edit();
+                app.SystemBindings.Desktop = Trigger.First;
+                Assert.Null(service.SaveDraft(app, "InDesign"));
+                device.Focus("InDesign.exe");
+                device.Keys(0);
+                device.Keys();
+                Assert.True(service.Edit("InDesign").Enabled);
+                device.Focus("Photoshop");
+                Assert.False(service.Edit().Enabled);
+                service.Save(new() { Dominant = true });
+                device.Focus("INDESIGN");
+                Assert.True(service.Edit("InDesign").Enabled);
+                Assert.False(service.Edit("InDesign").Dominant);
+            }
+            using var next = new DesktopMouse(device, _sink, path);
+            Assert.False(next.Edit("InDesign").Enabled);
+            Assert.Equal(Trigger.First, next.Edit("InDesign").SystemBindings.Desktop);
+            Assert.True(next.Edit().Dominant);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void SystemToggleReleasesHeldShortcutAndDoesNotRepeat()
+    {
+        _settings.Enabled = true;
+        _settings.SystemBindings.Desktop = Trigger.Second;
+        _settings.Axes[3] = new() { Output = Output.Press, Positive = "Ctrl+S" };
+        _mouse.Advance(_settings, Full, .01);
+        _mouse.SetButtons(_settings, new([1]));
+        _mouse.Advance(_settings, Full, .01);
+        Assert.False(_settings.Enabled);
+        Assert.Equal([(17, true), (83, true), (83, false), (17, false)], _sink.KeyEvents);
+        Assert.Empty(_sink.Events);
     }
 }

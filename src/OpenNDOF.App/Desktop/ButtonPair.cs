@@ -27,7 +27,7 @@ internal sealed class ButtonPair
             _phase = Phase.Individual;
     }
 
-    public void Update(string text, KeyboardState keys, Action flushTap)
+    public void Update(string text, KeyboardState keys, Action flushTap, bool systemPair = false)
     {
         if (_binding.Text != text) _binding = PressBinding.Parse(text) ?? PressBinding.Empty;
         int next = (keys.IsPressed(0) ? 1 : 0) | (keys.IsPressed(1) ? 2 : 0);
@@ -42,7 +42,7 @@ internal sealed class ButtonPair
         }
         _mask = next;
         if (next == 0) Reset();
-        else if (_binding.Steps.Length == 0) _phase = Phase.Individual;
+        else if (!systemPair && _binding.Steps.Length == 0) _phase = Phase.Individual;
         else if (_phase is Phase.Combined or Phase.Releasing)
             _phase = Phase.Releasing; // Suppress trailing clicks until both switches are up.
         else if (_phase != Phase.Individual)

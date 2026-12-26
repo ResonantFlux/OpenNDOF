@@ -13,7 +13,7 @@ Desktop mouse operation does not require COM registration.
    The mode starts off on a fresh install and remembers your choice in
    `%APPDATA%\OpenNDOF\mouse.json`. Missing or invalid settings default to off.
 
-Mouse settings are global and independent of named 3D profiles. Native navigation
+Configuration edits General. The [Applications page](Applications.md) overrides desktop mappings per executable. Native 3D profiles are separate. Native navigation
 and existing button actions remain active, so both can respond at once. Closing
 to the tray keeps the app running. Choose **Exit** in the tray to stop it.
 

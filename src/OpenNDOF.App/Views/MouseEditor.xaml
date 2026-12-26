@@ -1,0 +1,145 @@
+<UserControl x:Class="OpenNDOF.App.Views.MouseEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:OpenNDOF.App.ViewModels"
+             xmlns:desktop="clr-namespace:OpenNDOF.App.Desktop"
+             xmlns:devices="clr-namespace:OpenNDOF.Core.Devices;assembly=TDxInput"
+             xmlns:local="clr-namespace:OpenNDOF.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <!-- Reusable style for axis label column -->
+        <Style x:Key="AxisLabel" TargetType="TextBlock">
+            <Setter Property="Width" Value="200"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="AxisValue" TargetType="TextBlock">
+            <Setter Property="Width" Value="60"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+        </Style>
+    </UserControl.Resources>
+
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel x:Name="MousePanel">
+                    <TextBlock Text="Desktop mouse · General" x:Name="Heading" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                    <WrapPanel Margin="0,6">
+                        <CheckBox x:Name="EnableMouse" Content="Enable desktop mouse" IsChecked="{Binding Enabled}" Click="SaveMouse" Margin="0,0,20,0"/>
+                        <CheckBox x:Name="DominantAxis" Content="Dominant axis" IsChecked="{Binding Dominant}" Click="SaveMouse"/>
+                        <CheckBox x:Name="DominantPlane" Content="Dominant plane" Margin="20,0,0,0" IsChecked="{Binding DominantPlane}" Click="SaveMouse"
+                                  ToolTip="Steer freely with Tx and Tz. Center the stick to leave the cursor plane."/>
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Native 3D navigation stays active. Vertical and Horizontal control scrolling. Choose Press for keys, buttons or macros. Changing a checkbox above saves all settings."/>
+                    <TextBlock Text="Axis and button settings" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,8"/>
+                            <ItemsControl x:Name="MouseAxes">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Tint}" Padding="10" Margin="0,0,0,3" CornerRadius="6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontWeight="Bold" Margin="0,7,6,0" TextWrapping="Wrap"/>
+                                            <StackPanel Grid.Column="1">
+                                            <WrapPanel>
+                                                <ComboBox x:Name="Assignment" Width="130" ItemsSource="{x:Static local:MouseEditor.Outputs}"
+                                                          SelectedItem="{Binding Axis.Output}" ToolTip="Output"/>
+                                                <ComboBox Width="130" Margin="8,0" ItemsSource="{x:Static local:MouseEditor.Curves}"
+                                                          SelectedItem="{Binding Axis.Curve}" ToolTip="Response curve"/>
+                                                <CheckBox Content="Invert" IsChecked="{Binding Axis.Invert}"/>
+                                            </WrapPanel>
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <TextBlock Text="Dead zone" VerticalAlignment="Center"/>
+                                                <Slider x:Name="DeadZone" Width="120" Margin="10,0" Maximum="0.95" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="{Binding Axis.DeadZone}"/>
+                                                <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=DeadZone, StringFormat=P0}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Sensitivity" VerticalAlignment="Center"/>
+                                                <Slider x:Name="Speed" Width="120" Margin="10,0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Axis.Sensitivity}"/>
+                                                <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=Speed, StringFormat=F2}"/>
+                                            </WrapPanel>
+                                            <WrapPanel x:Name="PressFields" Margin="0,8,0,0">
+                                                <WrapPanel.Style>
+                                                    <Style TargetType="WrapPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=Assignment}" Value="{x:Static desktop:Output.Press}">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </WrapPanel.Style>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Negative" Margin="0,0,0,4"/>
+                                                    <ui:TextBox Width="180" PlaceholderText="Ctrl+C" MaxLength="512"
+                                                                Text="{Binding Axis.Negative, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="Positive" Margin="0,0,0,4"/>
+                                                    <ui:TextBox Width="180" PlaceholderText="Ctrl+V" MaxLength="512"
+                                                                Text="{Binding Axis.Positive, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
+                                            </WrapPanel>
+                                            <TextBlock Text="Hold a key or chord (Space, Mouse left, Ctrl+S). Separate macro steps with commas, e.g. Ctrl+A, Ctrl+C."
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Margin="0,6,0,0" Visibility="{Binding Visibility, ElementName=PressFields}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,6">
+                                <TextBlock Text="Button 1" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0,20,0" Width="120" ItemsSource="{x:Static local:MouseEditor.Buttons}" SelectedItem="{Binding First}"/>
+                                <TextBlock Text="Button 2" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0" Width="120" ItemsSource="{x:Static local:MouseEditor.Buttons}" SelectedItem="{Binding Second}"/>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,6">
+                                <TextBlock Text="Both buttons" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0" Width="200" IsEditable="True" IsTextSearchEnabled="False"
+                                          ItemsSource="{x:Static local:MouseEditor.PairChoices}"
+                                          Text="{Binding Both, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Choose a click or type a shortcut or macro." VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </WrapPanel>
+                    <TextBlock Text="System" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,18,0,4"/>
+                    <TextBlock Text="Choose one input per action. System actions override normal mappings and work with desktop mouse off. Invert swaps axis directions."
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                        <StackPanel Width="182" Margin="0,0,12,8">
+                            <TextBlock Text="Toggle desktop mouse" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{x:Static local:MouseEditor.TriggerChoices}" DisplayMemberPath="Value"
+                                      SelectedValuePath="Key" SelectedValue="{Binding SystemBindings.Desktop, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Width="182" Margin="0,0,12,8">
+                            <TextBlock Text="Toggle dominant plane" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{x:Static local:MouseEditor.TriggerChoices}" DisplayMemberPath="Value"
+                                      SelectedValuePath="Key" SelectedValue="{Binding SystemBindings.Plane, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Width="182" Margin="0,0,12,8">
+                            <TextBlock Text="Toggle dominant axis" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{x:Static local:MouseEditor.TriggerChoices}" DisplayMemberPath="Value"
+                                      SelectedValuePath="Key" SelectedValue="{Binding SystemBindings.Axis, Mode=TwoWay}"/>
+                        </StackPanel>
+                        <StackPanel Width="182" Margin="0,0,12,8">
+                            <TextBlock Text="Open Radial menu" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{x:Static local:MouseEditor.TriggerChoices}" DisplayMemberPath="Value"
+                                      SelectedValuePath="Key" SelectedValue="{Binding SystemBindings.Radial, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Text="Radial requires Radial.ahk or GoldenRatio.ahk running in AutoHotkey. Hardware toggles last for this session."
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <ui:Button Content="Save mouse settings" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Click="SaveMouse"/>
+                                <TextBlock x:Name="MouseStatus" Margin="12,0" VerticalAlignment="Center"/>
+                            </WrapPanel>
+
+                </StackPanel>
+            </ui:Card>
+
+</UserControl>
