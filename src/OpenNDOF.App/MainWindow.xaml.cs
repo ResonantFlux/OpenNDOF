@@ -35,7 +35,6 @@ public partial class MainWindow : FluentWindow
         {
             Text = "OpenNDOF Bridge",
             Icon = _trayIcon,
-            Visible = false,
         };
 
         var openMenuItem = new Forms.ToolStripMenuItem("Open", null, (_, _) => RestoreFromTray());
@@ -57,8 +56,12 @@ public partial class MainWindow : FluentWindow
         Closing += OnWindowClosing;
         Closed += OnWindowClosed;
 
-        // Navigate to Dashboard on startup
-        Loaded += (_, _) => navigationService.Navigate(typeof(DashboardView));
+        // Register with Explorer once the tray menu and restore handlers are ready.
+        Loaded += (_, _) =>
+        {
+            _notifyIcon.Visible = true;
+            navigationService.Navigate(typeof(DashboardView));
+        };
     }
 
     private bool RunInBackground => _runInBackgroundMenuItem.Checked;

@@ -54,8 +54,10 @@ unwanted individual clicks. A quick single tap still clicks on release.
 Single holds start after the short recognition window. Pressing the second
 button during an established drag leaves the two actions independent.
 
-The white crossed rings in the Windows notification area identify the running
-Bridge. Double-click to restore it or right-click for the tray menu.
+The white crossed rings appear in the Windows notification area when Bridge
+starts. Windows may put the icon under **Show hidden icons** (the up arrow
+beside the clock). On Windows 10, drag it from there onto the taskbar to keep
+it visible. Double-click to restore it or right-click for the tray menu.
 
 ### Keys, shortcuts and macros
 
