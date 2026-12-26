@@ -2,7 +2,7 @@ using OpenNDOF.Core.Input;
 
 namespace OpenNDOF.App.Desktop;
 
-public enum Output { Disabled, MouseX, MouseY, Vertical, Horizontal, Press }
+public enum Output { Disabled, MouseX, MouseY, Vertical, Horizontal, Press, Zoom, BrushSize }
 public enum Curve { Linear, Quadratic, Cubic }
 public enum ButtonTarget { Disabled, Left, Right, Middle }
 
@@ -28,6 +28,7 @@ public sealed record AxisOptions
 
 public sealed record MouseOptions
 {
+    public bool BlinkOnSave { get; set; }
     public BlenderOptions Blender { get; set; } = new();
     public SystemActions SystemBindings { get; set; } = new();
     internal bool Listening => Enabled || SystemBindings.Any;
@@ -62,11 +63,35 @@ internal interface IMouseOutput
 
 internal sealed class MouseProcessor(IMouseOutput output)
 {
-    private readonly double[] _fraction = new double[5];
+    private readonly double[] _fraction = new double[(int)Output.BrushSize + 1];
     private readonly PressBinding?[] _axisPress = new PressBinding?[6];
     private readonly PressBinding?[] _bindings = new PressBinding?[12];
     private readonly List<PressBinding> _pending = [];
     private bool _steering;
+    private static readonly PressBinding ZoomIn = new("Zoom in", [[0x11, 0xBB]]);
+    private static readonly PressBinding ZoomOut = new("Zoom out", [[0x11, 0xBD]]);
+    private static readonly PressBinding Larger = new("Larger brush", [[0xDD]]);
+    private static readonly PressBinding Smaller = new("Smaller brush", [[0xDB]]);
+
+    // Keep an independent signed phase per control. Tap immediately on engagement.
+    private void Repeat(Output channel, double value, double seconds, double speed,
+        PressBinding positive, PressBinding negative)
+    {
+        ref double phase = ref _fraction[(int)channel];
+        if (value == 0) { phase = 0; return; }
+        var target = value > 0 ? positive : negative;
+        if (Math.Sign(phase) != Math.Sign(value))
+        {
+            Play(target);
+            phase = Math.Sign(value);
+        }
+        phase += value * seconds * speed;
+        while (Math.Abs(phase) >= 2)
+        {
+            phase -= Math.Sign(value);
+            Play(target);
+        }
+    }
     private readonly Trigger[] _latched = new Trigger[6];
     private int _previousButtons;
     public event Action? Toggled;
@@ -240,7 +265,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
         _buttons.Advance(seconds);
         ButtonEdges(options);
         ReadOnlySpan<double> values = [sensor.Tx, sensor.Ty, sensor.Tz, sensor.Rx, sensor.Ry, sensor.Rz];
-        Span<double> rates = stackalloc double[5];
+        Span<double> rates = stackalloc double[(int)Output.BrushSize + 1];
         rates.Clear();
         Span<double> shaped = stackalloc double[6];
         int winner = 0;
@@ -301,6 +326,8 @@ internal sealed class MouseProcessor(IMouseOutput output)
         int horizontal = Take(Output.Horizontal, rates[4] * seconds * 12);
         if (vertical != 0) output.Scroll(vertical, false);
         if (horizontal != 0) output.Scroll(horizontal, true);
+        Repeat(Output.Zoom, rates[(int)Output.Zoom], seconds, 5, ZoomIn, ZoomOut);
+        Repeat(Output.BrushSize, rates[(int)Output.BrushSize], seconds, 14, Larger, Smaller);
     }
 
     private int Take(Output channel, double amount)

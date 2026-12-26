@@ -36,6 +36,7 @@ public partial class ApplicationsView : UserControl
         RemoveProfile.IsEnabled = Key != "" && _mouse.HasProfile(Key);
         Details.Text = Key == "" ? "General is shared with Configuration. Selecting an app here only changes what you edit." :
             RemoveProfile.IsEnabled ? $"{Key}.exe uses its own settings. Reverting removes this override." :
+            Photoshop.Matches(Key) ? "Photoshop uses General until you save the preset below." :
             $"{Key}.exe inherits General. Save mouse settings or change a top checkbox to create an override.";
     }
 

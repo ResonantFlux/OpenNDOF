@@ -1,3 +1,4 @@
+using OpenNDOF.App.Desktop;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenNDOF.Core.Devices;
@@ -13,6 +14,8 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
     private readonly Timer _timer;
     private EventWaitHandle? _signal;
     private bool _disposed;
+    private readonly DesktopMouse _mouse;
+    private bool _saving;
 
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenNDOF", "lighting.json");
@@ -24,9 +27,10 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _alerts;
     [ObservableProperty] private LightMode _alertMode;
 
-    public LightingViewModel(SpaceDevice device)
+    public LightingViewModel(SpaceDevice device, DesktopMouse mouse)
     {
         _device = device;
+        _mouse = mouse;
         Mode = _saved.Mode;
         Alerts = _saved.Alerts;
         AlertMode = _saved.AlertMode;
@@ -110,6 +114,7 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
             Status = "Settings apply when a SpaceNavigator for Notebooks connects.";
             return;
         }
+        _saving = false;
         light.SetMode(_saved.Mode);
         if (_saved.Alerts)
         {
@@ -139,18 +144,25 @@ public sealed partial class LightingViewModel : ObservableObject, IDisposable
     private void RefreshTimer()
     {
         bool running = _device.Light?.Running == true;
-        int period = running ? 50 : Armed ? 200 : Timeout.Infinite;
+        int period = running ? 50 : 200;
         _timer.Change(period, period);
     }
 
     private void Tick(object? state)
     {
+        bool saving = _mouse.MonitorSave && Photoshop.Saving();
         lock (_gate)
         {
             if (_disposed || _device.Light is not { Supported: true } light) return;
             bool running = light.Running;
             bool alert = _signal?.WaitOne(0) == true;
             bool wasAlert = light.AlertActive;
+            // Give an existing local alert time to finish, then restore the current mode.
+            if (!wasAlert && saving != _saving)
+            {
+                _saving = saving;
+                light.SetMode(saving ? LightMode.Fast : _saved.Mode);
+            }
             if (alert && !wasAlert) light.Alert(_saved.AlertMode);
             else light.Tick();
             if (wasAlert != light.AlertActive || light.Failed) UpdateStatus(light);

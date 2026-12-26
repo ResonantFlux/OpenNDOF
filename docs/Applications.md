@@ -25,7 +25,7 @@ An override is an independent copy. Lighting and native 3D settings remain
 separate. Desktop profiles are stored in %APPDATA%\OpenNDOF\mouse.json.
 
 For Blender pan, zoom and rotation, follow [Blender setup](Blender.md).
-In Photoshop, enable desktop mouse and map roll to zoom shortcuts. In InDesign,
+For Photoshop, save the [canvas preset](Photoshop.md). In InDesign,
 assign the same axis to scrolling. General handles other programs.
 
 ## System

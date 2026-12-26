@@ -32,6 +32,67 @@ public class MouseTests
     private readonly MouseOptions _settings = new();
     private static readonly SensorState Full = new(1, 1, 1, 1, 1, 1);
 
+    [Fact]
+    public void PhotoshopPanUsesBothWheelsAndIgnoresTiltAndButtons()
+    {
+        var app = Photoshop.Defaults();
+        Assert.True(app.Valid && app.Enabled && app.BlinkOnSave);
+        Assert.Equal(ButtonTarget.Disabled, app.First);
+        Assert.Equal(ButtonTarget.Disabled, app.Second);
+        Assert.Equal("None", app.Both);
+        _mouse.Advance(app, new(1, .2, -1, 1, .2, 1), .25);
+        Assert.Equal(3, _sink.Vertical);
+        Assert.Equal(3, _sink.Horizontal);
+        _mouse.Advance(app, new(0, 0, 0, 1, 0, 1), .25);
+        Assert.Empty(_sink.KeyEvents);
+        Assert.Equal((0, 0), (_sink.X, _sink.Y));
+    }
+
+    [Fact]
+    public void PhotoshopStepsReleaseAndReverse()
+    {
+        var app = Photoshop.Defaults();
+        _mouse.Advance(app, new(0, 1, 0, 0, 0, 0), .01);
+        _mouse.Advance(app, new(0, -1, 0, 0, 0, 0), .01);
+        _mouse.Advance(app, new(0, 0, 0, 0, 1, 0), .1);
+        _mouse.Advance(app, new(0, 0, 0, 0, -1, 0), .01);
+        Assert.Equal(new[] {17, 0xBB, 17, 0xBD, 0xDD, 0xDD, 0xDB},
+            _sink.KeyEvents.Where(k => k.Item2).Select(k => k.Item1));
+        foreach (var group in _sink.KeyEvents.GroupBy(k => k.Item1))
+            Assert.Equal(group.Count(k => k.Item2), group.Count(k => !k.Item2));
+    }
+
+    [Theory]
+    [InlineData("photo.psd @ 100% (RGB/8) - Saving 35%", true)]
+    [InlineData("Saving: 9 %", true)]
+    [InlineData("Saving.psd @ 100%", false)]
+    [InlineData("Save As", false)]
+    [InlineData("photo.psd @ 100%", false)]
+    public void SaveProgressRequiresVisiblePercentage(string title, bool expected) =>
+        Assert.Equal(expected, Photoshop.IsProgress(title));
+
+    [Fact]
+    public void PhotoshopMonitoringFollowsSavedProfileAndFocus()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var device = new Device();
+        try
+        {
+            using var service = new DesktopMouse(device, _sink, path);
+            device.Focus("Photoshop.exe");
+            Assert.False(service.MonitorSave);
+            Assert.Null(service.SaveDraft(Photoshop.Defaults(), "Photoshop"));
+            Assert.True(service.MonitorSave);
+            device.Focus("Blender");
+            Assert.False(service.MonitorSave);
+            device.Focus("PHOTOSHOP");
+            Assert.True(service.MonitorSave);
+            service.Remove("Photoshop");
+            Assert.False(service.MonitorSave);
+        }
+        finally { File.Delete(path); }
+    }
+
     public MouseTests()
     {
         _mouse = new(_sink);

@@ -40,7 +40,16 @@ public partial class MouseEditor : UserControl
     {
         _mouse = mouse;
         _name = name;
-        _draft = mouse.Edit(name);
+        PhotoshopPanel.Visibility = Photoshop.Matches(name) ? Visibility.Visible : Visibility.Collapsed;
+        ShowDraft(Photoshop.Matches(name) && !mouse.HasProfile(name) ? Photoshop.Defaults() : mouse.Edit(name));
+    }
+
+    private void PhotoshopDefaults(object sender, RoutedEventArgs e) => ShowDraft(Photoshop.Defaults());
+
+    private void ShowDraft(MouseOptions draft)
+    {
+        var name = _name;
+        _draft = draft;
         Heading.Text = "Desktop mouse · " + (name == "" ? "General" : name);
         MouseStatus.Text = "";
         MousePanel.DataContext = _draft;

@@ -27,6 +27,16 @@
 
             <ui:Card Margin="0,0,0,16">
                 <StackPanel x:Name="MousePanel">
+                    <StackPanel x:Name="PhotoshopPanel" Visibility="Collapsed" Margin="0,0,0,16">
+                        <TextBlock Text="Photoshop · Canvas controls" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                        <TextBlock Margin="0,6" TextWrapping="Wrap" Text="Slide to pan, lift or press to zoom, twist to resize the brush. Turn off Zoom with Scroll Wheel in Photoshop and keep the pointer over the canvas."/>
+                        <CheckBox Content="Blink fast when Photoshop shows Saving progress in the window title" IsChecked="{Binding BlinkOnSave}"/>
+                        <WrapPanel Margin="0,6">
+                            <ui:Button Content="Load Photoshop defaults" Click="PhotoshopDefaults"/>
+                            <ui:Button Margin="8,0" Appearance="Primary" Content="Save Photoshop profile" Click="SaveMouse"/>
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Text,ElementName=MouseStatus}"/>
+                        </WrapPanel>
+                    </StackPanel>
                     <StackPanel x:Name="BlenderPanel" Visibility="Collapsed" Margin="0,0,0,20">
                         <TextBlock Text="Blender · Native navigation" Style="{StaticResource BodyStrongTextBlockStyle}"/>
                         <TextBlock TextWrapping="Wrap" Margin="0,5" Text="Install and enable OpenNDOF_Blender.py in Blender once. Native navigation works with desktop mouse off."/>

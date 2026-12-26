@@ -26,6 +26,7 @@ public sealed class DesktopMouse : IDisposable
             }
         }
     }
+    internal bool MonitorSave { get { lock (_gate) return !_disposed && Photoshop.Matches(_active) && _options.BlinkOnSave; } }
     public string ActionStatus { get; private set; } = "";
     public event Action? Changed;
     public event Action<string, MouseOptions>? Toggled;
