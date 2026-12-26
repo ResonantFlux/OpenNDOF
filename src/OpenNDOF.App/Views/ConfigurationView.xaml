@@ -110,6 +110,14 @@
                                 <TextBlock Text="Button 2" VerticalAlignment="Center"/>
                                 <ComboBox Margin="10,0" Width="120" ItemsSource="{x:Static local:ConfigurationView.Buttons}" SelectedItem="{Binding Second}"/>
                             </WrapPanel>
+                            <WrapPanel Margin="0,6">
+                                <TextBlock Text="Both buttons" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0" Width="200" IsEditable="True" IsTextSearchEnabled="False"
+                                          ItemsSource="{x:Static local:ConfigurationView.PairChoices}"
+                                          Text="{Binding Both, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Choose a click or type a shortcut or macro." VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </WrapPanel>
                             <WrapPanel Margin="0,8,0,0">
                                 <ui:Button Content="Save mouse settings" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Click="SaveMouse"/>
                                 <TextBlock x:Name="MouseStatus" Margin="12,0" VerticalAlignment="Center"/>

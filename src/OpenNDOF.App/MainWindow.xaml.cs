@@ -11,6 +11,7 @@ namespace OpenNDOF.App;
 
 public partial class MainWindow : FluentWindow
 {
+    private readonly Icon _trayIcon = TrayIcon.Create();
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ToolStripMenuItem _runInBackgroundMenuItem;
     private bool _exitRequested;
@@ -33,7 +34,7 @@ public partial class MainWindow : FluentWindow
         _notifyIcon = new Forms.NotifyIcon
         {
             Text = "OpenNDOF Bridge",
-            Icon = SystemIcons.Application,
+            Icon = _trayIcon,
             Visible = false,
         };
 
@@ -85,6 +86,7 @@ public partial class MainWindow : FluentWindow
     {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
+        _trayIcon.Dispose();
     }
 
     private void HideToTray()

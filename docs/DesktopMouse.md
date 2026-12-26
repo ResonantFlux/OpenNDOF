@@ -24,6 +24,7 @@ to the tray keeps the app running. Choose **Exit** in the tray to stop it.
 | Ty | Vertical scrolling |
 | Rx, Ry, Rz | Disabled |
 | Buttons 1 and 2 | Left and right |
+| Both buttons | None |
 
 The dead zone removes center drift and rescales the remaining travel to 0–1.
 Quadratic and cubic curves reduce speed near center. At sensitivity 1, full
@@ -39,6 +40,22 @@ Once moving, small sideways corrections work even below the usual individual
 dead zone. The response curves act on speed along the current heading.
 Other axes stay suppressed until Tx and Tz return to the center region, even
 with Dominant axis on. For other mappings the leading axis is checked each frame.
+
+### Both buttons
+
+Choose a mouse button from **Both buttons** or type a shortcut or macro using
+the same syntax as the axis fields. Save the settings. With **None**, each
+physical button acts immediately and independently.
+
+When a combined action is set, press both buttons within about 60 ms. Either
+order works. A held action releases when either button comes up. A macro runs
+once. Release both buttons before starting another action. This prevents
+unwanted individual clicks. A quick single tap still clicks on release.
+Single holds start after the short recognition window. Pressing the second
+button during an established drag leaves the two actions independent.
+
+The white crossed rings in the Windows notification area identify the running
+Bridge. Double-click to restore it or right-click for the tray menu.
 
 ### Keys, shortcuts and macros
 
@@ -101,5 +118,10 @@ SpaceNavigator for Notebooks (046D:C628).
 - Assign opposite arrows to a rotation axis. Verify direction changes, inversion,
   and release on centering, unplugging, disabling and exiting. Repeat with
   a mouse button shared with a physical button.
+- Set Both buttons to Mouse middle. Press both in either order and confirm
+  one middle click without stray left or right clicks. Check single taps,
+  dragging, shortcuts, macros and disconnect while holding both.
+- Minimize to the tray and check the white wireframe rings at your Windows
+  display scaling. Verify that double-click and the context menu still work.
 - Restart with the mode enabled and disabled. Verify settings survive, then
   check native navigation again after disabling desktop output.

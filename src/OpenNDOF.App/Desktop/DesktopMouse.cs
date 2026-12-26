@@ -44,6 +44,11 @@ public sealed class DesktopMouse : IDisposable
 
     public string? SaveDraft(MouseOptions draft)
     {
+        if (PressBinding.Parse(draft.Both) == null)
+        {
+            if (!draft.Enabled && _options.Enabled) Save(_options with { Enabled = false });
+            return "Check Both buttons. Try Mouse middle or Ctrl+S.";
+        }
         string[] names = ["Tx", "Ty", "Tz", "Rx", "Ry", "Rz"];
         for (int i = 0; i < draft.Axes.Length; i++)
         {

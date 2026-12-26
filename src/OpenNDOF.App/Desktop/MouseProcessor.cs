@@ -32,6 +32,7 @@ public sealed record MouseOptions
     public bool DominantPlane { get; set; }
     public bool Dominant { get; set; }
     public ButtonTarget First { get; set; } = ButtonTarget.Left;
+    public string Both { get; set; } = "None";
     public ButtonTarget Second { get; set; } = ButtonTarget.Right;
     public AxisOptions[] Axes { get; set; } =
     [
@@ -41,7 +42,7 @@ public sealed record MouseOptions
 
     public MouseOptions Snapshot() => this with { Axes = Axes.Select(a => a with { }).ToArray() };
 
-    public bool Valid => Enum.IsDefined(First) && Enum.IsDefined(Second)
+    public bool Valid => Enum.IsDefined(First) && Enum.IsDefined(Second) && PressBinding.Parse(Both) != null
         && Axes is { Length: 6 } && Axes.All(a => a is not null
             && PressBinding.Parse(a.Negative) != null && PressBinding.Parse(a.Positive) != null
             && Enum.IsDefined(a.Output) && Enum.IsDefined(a.Curve)
@@ -74,7 +75,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
 
     private readonly List<int> _held = [];
     private readonly List<int> _wanted = [];
-    private KeyboardState _physical = KeyboardState.Empty;
+    private readonly ButtonPair _buttons = new();
     public bool HasHeldButtons => _held.Count != 0;
 
     public void Reset()
@@ -88,8 +89,14 @@ internal sealed class MouseProcessor(IMouseOutput output)
 
     public void SetButtons(MouseOptions? options, KeyboardState keys)
     {
-        _physical = keys;
+        var previous = _buttons.Combined;
+        if (options is { Enabled: true })
+            _buttons.Update(options.Both, keys, () => SyncPresses(options));
+        else
+            _buttons.Reset();
         SyncPresses(options);
+        if (previous == null && _buttons.Combined is { Steps.Length: > 1 } macro)
+            Play(macro);
     }
 
     private bool Send(int id, bool down) => id < 0
@@ -100,8 +107,9 @@ internal sealed class MouseProcessor(IMouseOutput output)
         _wanted.Clear();
         if (options is { Enabled: true })
         {
-            if (_physical.IsPressed(0)) _wanted.Add(-(int)options.First);
-            if (_physical.IsPressed(1)) _wanted.Add(-(int)options.Second);
+            if ((_buttons.IndividualMask & 1) != 0) _wanted.Add(-(int)options.First);
+            if ((_buttons.IndividualMask & 2) != 0) _wanted.Add(-(int)options.Second);
+            if (_buttons.Combined is { Steps.Length: 1 } pair) _wanted.AddRange(pair.Steps[0]);
             foreach (var binding in _axisPress)
                 if (binding is { Steps.Length: 1 }) _wanted.AddRange(binding.Steps[0]);
             _wanted.RemoveAll(id => id == 0);
@@ -170,6 +178,7 @@ internal sealed class MouseProcessor(IMouseOutput output)
     public void Advance(MouseOptions options, SensorState sensor, double seconds)
     {
         if (!options.Enabled || seconds <= 0) return;
+        _buttons.Advance(seconds);
         ReadOnlySpan<double> values = [sensor.Tx, sensor.Ty, sensor.Tz, sensor.Rx, sensor.Ry, sensor.Rz];
         Span<double> rates = stackalloc double[5];
         rates.Clear();

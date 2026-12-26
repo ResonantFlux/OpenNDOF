@@ -12,6 +12,7 @@ public partial class ConfigurationView : UserControl
     private readonly MouseOptions _draft;
     public static Output[] Outputs { get; } = Enum.GetValues<Output>();
     public static Curve[] Curves { get; } = Enum.GetValues<Curve>();
+    public static string[] PairChoices { get; } = ["None", "Mouse left", "Mouse right", "Mouse middle"];
     public static ButtonTarget[] Buttons { get; } = Enum.GetValues<ButtonTarget>();
 
     public ConfigurationView(ConfigurationViewModel vm, DesktopMouse mouse)

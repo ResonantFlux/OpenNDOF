@@ -318,4 +318,71 @@ public class MouseTests
         }
         finally { File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void PairSuppressesIndividualClicksInEitherOrder(int first)
+    {
+        _settings.Enabled = true;
+        _settings.Both = "Mouse middle";
+        _mouse.SetButtons(_settings, new([first]));
+        _mouse.Advance(_settings, SensorState.Zero, .04);
+        Assert.Empty(_sink.Events);
+        _mouse.SetButtons(_settings, new([0, 1]));
+        _mouse.Advance(_settings, SensorState.Zero, .1);
+        Assert.Equal([(ButtonTarget.Middle, true)], _sink.Events);
+        _mouse.SetButtons(_settings, new([1 - first]));
+        _mouse.Advance(_settings, SensorState.Zero, .1);
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        Assert.Equal([(ButtonTarget.Middle, true), (ButtonTarget.Middle, false)], _sink.Events);
+    }
+
+    [Fact]
+    public void PairOptionPreservesQuickTapAndExistingDrag()
+    {
+        _settings.Enabled = true;
+        _settings.Both = "Mouse middle";
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.SetButtons(_settings, KeyboardState.Empty);
+        Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+        _sink.Events.Clear();
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.Advance(_settings, SensorState.Zero, .06);
+        Assert.Equal([(ButtonTarget.Left, true)], _sink.Events);
+        _mouse.SetButtons(_settings, new([0, 1]));
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.Reset();
+        Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Right, true),
+                      (ButtonTarget.Right, false), (ButtonTarget.Left, false)], _sink.Events);
+    }
+
+    [Fact]
+    public void PairShortcutHoldsUntilResetAndPendingTapIsCancelled()
+    {
+        _settings.Enabled = true;
+        _settings.Both = "Ctrl+S";
+        _mouse.SetButtons(_settings, new([0]));
+        _mouse.Reset();
+        Assert.Empty(_sink.Events);
+        _mouse.SetButtons(_settings, new([0, 1]));
+        Assert.Equal([(17, true), (83, true)], _sink.KeyEvents);
+        _mouse.Reset();
+        Assert.Equal([(17, true), (83, true), (83, false), (17, false)], _sink.KeyEvents);
+    }
+
+    [Fact]
+    public void PairMacroFiresOnceAndSettingsRoundTrip()
+    {
+        _settings.Enabled = true;
+        _settings.Both = "A, B";
+        var saved = JsonSerializer.Deserialize<MouseOptions>(JsonSerializer.Serialize(_settings))!;
+        _mouse.SetButtons(saved, new([0, 1]));
+        _mouse.SetButtons(saved, new([0, 1, 2]));
+        _mouse.Advance(saved, Full, .1);
+        Assert.Equal([(65, true), (65, false), (66, true), (66, false)], _sink.KeyEvents);
+        Assert.Equal("None", JsonSerializer.Deserialize<MouseOptions>("{}")!.Both);
+        saved.Both = "Ctrl+";
+        Assert.False(saved.Valid);
+    }
 }
