@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:OpenNDOF.App.ViewModels"
+             xmlns:local="clr-namespace:OpenNDOF.App.Views"
              d:DataContext="{d:DesignInstance vm:ConfigurationViewModel}"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -32,6 +33,56 @@
             <TextBlock Text="Per-axis scaling and deadzone settings saved to named profiles"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Margin="0,0,0,20"/>
+
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel x:Name="MousePanel">
+                    <TextBlock Text="Desktop mouse" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                    <WrapPanel Margin="0,6">
+                        <CheckBox Content="Enable desktop mouse" IsChecked="{Binding Enabled}" Click="SaveMouse" Margin="0,0,20,0"/>
+                        <CheckBox Content="Dominant axis only" IsChecked="{Binding Dominant}" Click="SaveMouse"/>
+                    </WrapPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="Applies globally alongside 3D navigation. Vertical and Horizontal control scrolling. Changing either checkbox also saves your settings."/>
+                    <Expander Header="Axis and button settings" Margin="0,12,0,0" HorizontalContentAlignment="Stretch">
+                        <StackPanel>
+                            <ItemsControl x:Name="MouseAxes">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,6,0,12">
+                                            <WrapPanel>
+                                                <TextBlock Text="{Binding Label}" Width="150" VerticalAlignment="Center"/>
+                                                <ComboBox Width="130" ItemsSource="{x:Static local:ConfigurationView.Outputs}"
+                                                          SelectedItem="{Binding Axis.Output}" ToolTip="Output"/>
+                                                <ComboBox Width="130" Margin="8,0" ItemsSource="{x:Static local:ConfigurationView.Curves}"
+                                                          SelectedItem="{Binding Axis.Curve}" ToolTip="Response curve"/>
+                                                <CheckBox Content="Invert" IsChecked="{Binding Axis.Invert}"/>
+                                            </WrapPanel>
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <TextBlock Text="Dead zone" VerticalAlignment="Center"/>
+                                                <Slider x:Name="DeadZone" Width="120" Margin="10,0" Maximum="0.95" TickFrequency="0.01" IsSnapToTickEnabled="True" Value="{Binding Axis.DeadZone}"/>
+                                                <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=DeadZone, StringFormat=P0}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Sensitivity" VerticalAlignment="Center"/>
+                                                <Slider x:Name="Speed" Width="120" Margin="10,0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Axis.Sensitivity}"/>
+                                                <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=Speed, StringFormat=F2}"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel Margin="0,6">
+                                <TextBlock Text="Button 1" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0,20,0" Width="120" ItemsSource="{x:Static local:ConfigurationView.Buttons}" SelectedItem="{Binding First}"/>
+                                <TextBlock Text="Button 2" VerticalAlignment="Center"/>
+                                <ComboBox Margin="10,0" Width="120" ItemsSource="{x:Static local:ConfigurationView.Buttons}" SelectedItem="{Binding Second}"/>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,8,0,0">
+                                <ui:Button Content="Save mouse settings" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Click="SaveMouse"/>
+                                <TextBlock x:Name="MouseStatus" Margin="12,0" VerticalAlignment="Center"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ui:Card>
 
             <!-- Profile selector row -->
             <ui:Card Margin="0,0,0,16">

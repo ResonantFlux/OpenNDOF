@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using OpenNDOF.App.Desktop;
+using Microsoft.Extensions.DependencyInjection;
 using OpenNDOF.App.ViewModels;
 using OpenNDOF.Core.Devices;
 using OpenNDOF.Core.Profiles;
@@ -19,11 +20,13 @@ public partial class App : Application
         var services = new ServiceCollection();
         ConfigureServices(services);
         Services = services.BuildServiceProvider();
+        Services.GetRequiredService<DesktopMouse>();
         Services.GetRequiredService<MainWindow>().Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Services.GetService<DesktopMouse>()?.Dispose();
         Services.GetService<SpaceDevice>()?.Dispose();
         base.OnExit(e);
     }
@@ -33,6 +36,7 @@ public partial class App : Application
         services.AddSingleton<IHidController>(_ => HidController.Instance);
         services.AddSingleton<ProfileManager>();
         services.AddSingleton<SpaceDevice>();
+        services.AddSingleton(sp => new DesktopMouse(sp.GetRequiredService<SpaceDevice>()));
         services.AddSingleton<INavigationService, NavigationService>();
         services.AddSingleton<ISnackbarService, SnackbarService>();
         services.AddSingleton<IContentDialogService, ContentDialogService>();

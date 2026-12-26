@@ -80,6 +80,10 @@ Requires the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dot
 installer is attached to the latest versioned Continuous build release
 (e.g. "Continuous build 1.0.0.12").
 
+### Desktop mouse
+
+For optional mouse movement, scrolling and dragging, see the [desktop mouse guide](docs/DesktopMouse.md). Emulation is off by default.
+
 ### Build from source
 
 ```powershell

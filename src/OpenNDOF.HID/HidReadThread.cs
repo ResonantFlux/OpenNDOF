@@ -38,14 +38,15 @@ internal sealed class HidReadThread : IDisposable
         const int maxReport = 64;
         var buffer = new byte[maxReport];
 
-        while (!_cts.Token.IsCancellationRequested)
+        while (!_cts.IsCancellationRequested)
         {
             try
             {
                 int bytesRead = 0;
                 bool ok = ReadFile(access.Handle.DangerousGetHandle(), buffer, (uint)buffer.Length,
                                    ref bytesRead, nint.Zero);
-                if (!ok || bytesRead == 0) continue;
+                if (_cts.IsCancellationRequested || !ok) break;
+                if (bytesRead == 0) continue;
 
                 var report = new byte[bytesRead];
                 Array.Copy(buffer, report, bytesRead);
