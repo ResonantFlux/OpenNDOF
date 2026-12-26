@@ -15,7 +15,7 @@ public partial class ConfigurationView : UserControl
     public static string[] PairChoices { get; } = ["None", "Mouse left", "Mouse right", "Mouse middle"];
     public static ButtonTarget[] Buttons { get; } = Enum.GetValues<ButtonTarget>();
 
-    public ConfigurationView(ConfigurationViewModel vm, DesktopMouse mouse, LightDiagnostics lights)
+    public ConfigurationView(ConfigurationViewModel vm, DesktopMouse mouse, LightingViewModel lights)
     {
         InitializeComponent();
         DataContext = vm;

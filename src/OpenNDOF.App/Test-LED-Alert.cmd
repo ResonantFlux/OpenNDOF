@@ -11,5 +11,5 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-echo Signal sent. Check the ring and the LED diagnostics status in Bridge.
+echo Signal sent. Check the ring and the Lighting status in Bridge.
 pause

@@ -24,8 +24,8 @@ public class LightTests
         var device = new FakeHidDevice { VendorId = vid, ProductId = pid, OutputReportLength = (ushort)length };
         using var light = new NavigatorLight(device);
         Assert.False(light.Supported);
-        light.Start(LightTest.On);
-        light.Start(LightTest.Pulse);
+        light.SetMode(LightMode.On);
+        light.Alert(LightMode.Fast);
         light.Tick();
         light.Dispose();
         Assert.Empty(device.OutputReports);
@@ -39,22 +39,22 @@ public class LightTests
         var light = new NavigatorLight(_hid, _time);
         light.Tick();
         Assert.Empty(_hid.OutputReports);
-        light.Start(LightTest.On);
+        light.SetMode(LightMode.On);
         light.Dispose();
-        light.Start(LightTest.On);
+        light.SetMode(LightMode.On);
         Assert.Equal(2, _hid.OutputReports.Count);
         Assert.Equal(new byte[] { 4, 1 }, _hid.OutputReports[0]);
         Assert.Equal(new byte[] { 4, 0 }, _hid.OutputReports[1]);
     }
 
     [Theory]
-    [InlineData(LightTest.Slow, 500)]
-    [InlineData(LightTest.Fast, 250)]
-    public void BlinkRestoresLevel(LightTest test, int halfPeriod)
+    [InlineData(LightMode.Slow, 500)]
+    [InlineData(LightMode.Fast, 250)]
+    public void AlertRestoresSteadyMode(LightMode test, int halfPeriod)
     {
         using var light = new NavigatorLight(_hid, _time);
-        light.Start(LightTest.Level, 5);
-        light.Start(test);
+        light.SetMode(LightMode.On);
+        light.Alert(test);
         Assert.Equal(new byte[] { 4, 1 }, _hid.OutputReports.Last());
         _time.Milliseconds = halfPeriod - 1;
         light.Tick();
@@ -68,27 +68,70 @@ public class LightTests
         _time.Milliseconds = 6000;
         light.Tick();
         Assert.False(light.Running);
-        Assert.Equal(5, _hid.OutputReports.Last()[1]);
+        Assert.Equal(1, _hid.OutputReports.Last()[1]);
+    }
+
+    [Theory]
+    [InlineData(LightMode.Slow, LightMode.Fast, 500)]
+    [InlineData(LightMode.Fast, LightMode.Slow, 250)]
+    public void ContinuousBlinkResumesAfterAlert(LightMode normal, LightMode alert, int halfPeriod)
+    {
+        using var light = new NavigatorLight(_hid, _time);
+        light.SetMode(normal);
+        _time.Milliseconds = 12000 + halfPeriod;
+        light.Tick();
+        Assert.True(light.Running);
+        Assert.Equal(0, _hid.OutputReports.Last()[1]);
+        light.Alert(alert);
+        _time.Milliseconds += 5000;
+        light.Alert(alert);
+        _time.Milliseconds += 1000;
+        light.Tick();
+        Assert.False(light.AlertActive);
+        Assert.True(light.Running);
+        _time.Milliseconds += halfPeriod;
+        light.Tick();
+        Assert.Equal(0, _hid.OutputReports.Last()[1]);
+        light.SetMode(LightMode.Off);
+        Assert.False(light.Running);
+        Assert.All(_hid.OutputReports, report => Assert.InRange((int)report[1], 0, 1));
     }
 
     [Fact]
-    public void PulseUsesOnlyOddCodesAndStopsImmediately()
+    public void OffBetweenAlertsAndImmediateCancellation()
     {
         using var light = new NavigatorLight(_hid, _time);
-        light.Start(LightTest.Pulse);
-        for (int i = 1; i <= 40; i++)
-        {
-            _time.Milliseconds = i * 50;
-            light.Tick();
-        }
-        Assert.Equal(8, _hid.OutputReports.Select(r => r[1]).Distinct().Count());
-        Assert.All(_hid.OutputReports, report => Assert.Equal(1, report[1] % 2));
-        light.Start(LightTest.Off);
-        int count = _hid.OutputReports.Count;
-        _time.Milliseconds = 3000;
+        light.SetMode(LightMode.Off);
+        light.Alert(LightMode.Fast);
+        _time.Milliseconds = 6000;
         light.Tick();
-        Assert.Equal(count, _hid.OutputReports.Count);
+        Assert.False(light.Running);
         Assert.Equal(0, _hid.OutputReports.Last()[1]);
+        light.Alert(LightMode.Slow);
+        light.SetMode(LightMode.Off);
+        Assert.False(light.AlertActive);
+        Assert.Equal(0, _hid.OutputReports.Last()[1]);
+    }
+
+    [Fact]
+    public void LightingPersistsAndInvalidFilesFallBackToOff()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            Assert.Equal(new LightingSettings(), LightingSettings.Load(path));
+            var settings = new LightingSettings(LightMode.On, true, LightMode.Fast);
+            settings.Save(path);
+            Assert.Equal(settings, LightingSettings.Load(path));
+            settings = settings with { Mode = LightMode.Slow, Alerts = false };
+            settings.Save(path);
+            Assert.Equal(settings, LightingSettings.Load(path));
+            File.WriteAllText(path, """{"Alerts":true,"Mode":98}""");
+            Assert.Equal(new LightingSettings(), LightingSettings.Load(path));
+            File.WriteAllText(path, "{");
+            Assert.Equal(new LightingSettings(), LightingSettings.Load(path));
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]
@@ -96,9 +139,9 @@ public class LightTests
     {
         var device = new FakeHidDevice { VendorId = 0x046D, ProductId = 0xC628, OutputReportLength = 5 };
         using var light = new NavigatorLight(device);
-        light.Start(LightTest.Level, 7);
-        Assert.Equal(new byte[] { 4, 7, 0, 0, 0 }, Assert.Single(device.OutputReports));
-        Assert.Throws<ArgumentOutOfRangeException>(() => light.Start(LightTest.Level, 16));
+        light.SetMode(LightMode.On);
+        Assert.Equal(new byte[] { 4, 1, 0, 0, 0 }, Assert.Single(device.OutputReports));
+        Assert.Throws<ArgumentOutOfRangeException>(() => light.Alert(LightMode.On));
     }
 
     [Theory]
@@ -112,13 +155,13 @@ public class LightTests
             AcceptOutput = false, AcceptRaw = acceptRaw
         };
         using var light = new NavigatorLight(device, _time);
-        light.Start(LightTest.Slow);
+        light.SetMode(LightMode.Slow);
         _time.Milliseconds = 500;
         light.Tick();
         Assert.Equal(acceptRaw, light.Running);
         Assert.Single(device.OutputReports);
         Assert.Equal(acceptRaw ? 2 : 1, device.RawReports.Count);
-        Assert.Contains(acceptRaw ? "WriteFile" : "failed", light.Status);
+        Assert.Equal(!acceptRaw, light.Failed);
         Assert.Empty(device.FeatureReports);
     }
 }

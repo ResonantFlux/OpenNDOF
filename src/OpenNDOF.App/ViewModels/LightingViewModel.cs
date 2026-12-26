@@ -5,7 +5,7 @@ using System.IO;
 
 namespace OpenNDOF.App.ViewModels;
 
-public sealed partial class LightDiagnostics : ObservableObject, IDisposable
+public sealed partial class LightingViewModel : ObservableObject, IDisposable
 {
     private const string SignalName = @"Local\OpenNDOF.C628.Alert";
     private readonly SpaceDevice _device;
@@ -14,13 +14,22 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
     private EventWaitHandle? _signal;
     private bool _disposed;
 
-    [ObservableProperty] private string _status = "";
-    [ObservableProperty] private bool _available;
-    [ObservableProperty] private int _level = 1;
+    private static readonly string SettingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenNDOF", "lighting.json");
+    private LightingSettings _saved = LightingSettings.Load(SettingsPath);
 
-    public LightDiagnostics(SpaceDevice device)
+    [ObservableProperty] private string _status = "";
+    [ObservableProperty] private bool _armed;
+    [ObservableProperty] private LightMode _mode;
+    [ObservableProperty] private bool _alerts;
+    [ObservableProperty] private LightMode _alertMode;
+
+    public LightingViewModel(SpaceDevice device)
     {
         _device = device;
+        Mode = _saved.Mode;
+        Alerts = _saved.Alerts;
+        AlertMode = _saved.AlertMode;
         _timer = new Timer(Tick);
         device.ConnectionChanged += Connection;
         Connection(this, EventArgs.Empty);
@@ -48,7 +57,7 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
             Status = "Enable local alert signals first.";
             return;
         }
-        if (_device.Light?.Running == true)
+        if (_device.Light?.AlertActive == true)
         {
             Status = "Wait for the current effect to finish before testing.";
             return;
@@ -56,67 +65,75 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
         if (!SendAlert()) Status = "Could not signal the local alert listener.";
     }
 
-    public bool Armed
+    [RelayCommand]
+    private async Task SaveLighting()
     {
-        get => _signal != null;
-        set
+        var settings = new LightingSettings(Mode, Alerts, AlertMode);
+        await Task.Run(() =>
         {
             lock (_gate)
             {
-                if (_disposed || Armed == value) return;
-                if (value && Available)
+                if (_disposed) return;
+                try { settings.Save(SettingsPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    try { _signal = new EventWaitHandle(false, EventResetMode.AutoReset, SignalName); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
-                    {
-                        Status = "Could not open the local alert signal.";
-                    }
+                    Status = "Could not save lighting.json. Previous settings remain active.";
+                    return;
                 }
-                else Disarm();
-                RefreshTimer();
-                OnPropertyChanged();
+                _saved = settings;
+                Apply();
             }
-        }
+        });
     }
 
     private void Disarm()
     {
         _signal?.Dispose();
         _signal = null;
-        OnPropertyChanged(nameof(Armed));
+        Armed = false;
     }
 
     private void Connection(object? sender, EventArgs args)
     {
         lock (_gate)
         {
-            if (_disposed) return;
-            Disarm();
-            _timer.Change(Timeout.Infinite, Timeout.Infinite);
-            var light = _device.Light;
-            Available = light is { Supported: true };
-            Status = light == null ? "Connect the SpaceNavigator on the dashboard." :
-                light.Info + " · " + (Available ? light.Status : "Unsupported model or output length. No writes.");
+            if (!_disposed) Apply();
         }
     }
 
-    [RelayCommand]
-    private async Task Run(LightTest test)
+    private void Apply()
     {
-        var light = _device.Light;
-        if (light is not { Supported: true }) return;
-        int level = Math.Clamp(Level, 1, 15) | 1;
-        await Task.Run(() =>
+        Disarm();
+        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        if (_device.Light is not { Supported: true } light)
         {
-            lock (_gate)
+            Status = "Settings apply when a SpaceNavigator for Notebooks connects.";
+            return;
+        }
+        light.SetMode(_saved.Mode);
+        if (_saved.Alerts)
+        {
+            try
             {
-                if (_disposed || light != _device.Light) return;
-                if (test == LightTest.Off) Disarm();
-                light.Start(test, level);
-                Status = $"{light.Info} · {light.Status}";
-                RefreshTimer();
+                _signal = new EventWaitHandle(false, EventResetMode.AutoReset, SignalName);
+                Armed = true;
             }
-        });
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+            {
+                Status = "Could not open the local alert signal.";
+                RefreshTimer();
+                return;
+            }
+        }
+        UpdateStatus(light);
+        RefreshTimer();
+    }
+
+    private void UpdateStatus(NavigatorLight light)
+    {
+        Status = light.Failed ? "LED write failed. Save again or reconnect." :
+            light.AlertActive ? "Alert active for six seconds." :
+            Armed ? "Lighting applied. Listening for local alerts." : "Lighting applied.";
     }
 
     private void RefreshTimer()
@@ -133,9 +150,10 @@ public sealed partial class LightDiagnostics : ObservableObject, IDisposable
             if (_disposed || _device.Light is not { Supported: true } light) return;
             bool running = light.Running;
             bool alert = _signal?.WaitOne(0) == true;
-            if (alert && !running) light.Start(LightTest.Slow);
+            bool wasAlert = light.AlertActive;
+            if (alert && !wasAlert) light.Alert(_saved.AlertMode);
             else light.Tick();
-            if (alert || running || light.Running) Status = $"{light.Info} · {light.Status}";
+            if (wasAlert != light.AlertActive || light.Failed) UpdateStatus(light);
             if (running != light.Running) RefreshTimer();
         }
     }

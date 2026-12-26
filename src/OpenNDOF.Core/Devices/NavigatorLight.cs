@@ -2,17 +2,13 @@ using OpenNDOF.HID;
 
 namespace OpenNDOF.Core.Devices;
 
-public enum LightTest { Off, On, Level, Slow, Fast, Pulse }
-
-/// <summary>One opt-in diagnostic session bound to a single connected C628.</summary>
+/// <summary>Binary LED control for one connected SpaceNavigator for Notebooks.</summary>
 public sealed class NavigatorLight : IDisposable
 {
-    // The C628 test unit illuminated at 04 01. Reserve higher codes for explicit probes.
-    private const int Lit = 1;
     private readonly IHidDevice _device;
     private readonly Lock _gate = new();
-    private LightTest _effect;
-    private int _steady;
+    private LightMode _mode;
+    private LightMode _effect;
     private int _last = -1;
     private bool _raw;
     private bool _closed;
@@ -26,22 +22,36 @@ public sealed class NavigatorLight : IDisposable
     }
 
     public bool Supported => _device is { VendorId: 0x046D, ProductId: 0xC628, OutputReportLength: >= 2 and <= 64 };
-    public string Info => $"{_device.VendorId:X4}:{_device.ProductId:X4} · HID output {_device.OutputReportLength} bytes · caps B{_device.OutputButtonCaps} V{_device.OutputValueCaps}";
-    public string Status { get; private set; } = "No LED commands sent.";
-    public bool Running => _effect is LightTest.Slow or LightTest.Fast or LightTest.Pulse;
+    public bool AlertActive { get; private set; }
+    public bool Failed { get; private set; }
+    public bool Running => _effect is LightMode.Slow or LightMode.Fast;
 
-    public void Start(LightTest test, int level = Lit)
+    public void SetMode(LightMode mode)
     {
         lock (_gate)
         {
             if (_closed || !Supported) return;
-            if (level is < 1 or > 15 || level % 2 == 0) throw new ArgumentOutOfRangeException(nameof(level));
-            _effect = test;
-            _start = _clock.GetTimestamp();
-            if (!Running)
-                _steady = test switch { LightTest.On => Lit, LightTest.Level => level, _ => 0 };
-            Write(test == LightTest.Pulse ? 15 : Running ? Lit : _steady, true);
+            _mode = mode;
+            Start(mode, false);
         }
+    }
+
+    public void Alert(LightMode speed)
+    {
+        lock (_gate)
+        {
+            if (_closed || !Supported || AlertActive) return;
+            if (speed is not (LightMode.Slow or LightMode.Fast)) throw new ArgumentOutOfRangeException(nameof(speed));
+            Start(speed, true);
+        }
+    }
+
+    private void Start(LightMode mode, bool alert)
+    {
+        AlertActive = alert;
+        _effect = mode;
+        _start = _clock.GetTimestamp();
+        Write(mode == LightMode.Off ? 0 : 1, true);
     }
 
     public void Tick()
@@ -50,21 +60,13 @@ public sealed class NavigatorLight : IDisposable
         {
             if (_closed || !Running) return;
             double seconds = _clock.GetElapsedTime(_start).TotalSeconds;
-            if (seconds >= 6)
+            if (AlertActive && seconds >= 6)
             {
-                _effect = _steady == 0 ? LightTest.Off : LightTest.Level;
-                Write(_steady, true);
+                Start(_mode, false);
                 return;
             }
-
-            // Odd values keep bit zero set if the device exposes a binary LED.
-            int value = _effect switch
-            {
-                LightTest.Slow => (int)(seconds * 2) % 2 == 0 ? Lit : 0,
-                LightTest.Fast => (int)(seconds * 4) % 2 == 0 ? Lit : 0,
-                _ => 1 + 2 * (int)Math.Round(3.5 * (1 + Math.Cos(Math.PI * seconds)))
-            };
-            Write(value, false);
+            int edgesPerSecond = _effect == LightMode.Slow ? 2 : 4;
+            Write((long)(seconds * edgesPerSecond) % 2 == 0 ? 1 : 0, false);
         }
     }
 
@@ -72,7 +74,6 @@ public sealed class NavigatorLight : IDisposable
     {
         if (!force && value == _last) return;
         // Report 4 follows FreeSpacenav’s set_led_hid. The C628 uses code 1 here.
-        // Intermediate codes are probes, not verified brightness percentages.
         var report = new byte[_device.OutputReportLength];
         report[0] = 4;
         report[1] = (byte)value;
@@ -82,15 +83,14 @@ public sealed class NavigatorLight : IDisposable
             accepted = _device.WriteRawReport(report);
             _raw = accepted;
         }
-        if (!accepted)
+        Failed = !accepted;
+        if (Failed)
         {
-            _effect = LightTest.Off;
-            _steady = 0;
-            Status = $"Write failed at 04 {value:X2}. Test stopped. Try Off or reconnect.";
+            _effect = LightMode.Off;
+            AlertActive = false;
             return;
         }
         _last = value;
-        Status = $"{_effect} · {(_raw ? "WriteFile" : "SetOutputReport")} accepted 04 {value:X2}";
     }
 
     public void Dispose()
@@ -100,7 +100,8 @@ public sealed class NavigatorLight : IDisposable
             if (_closed) return;
             if (_last > 0) Write(0, true);
             _closed = true;
-            _effect = LightTest.Off;
+            AlertActive = false;
+            _effect = LightMode.Off;
         }
     }
 }
