@@ -108,7 +108,7 @@ public class MouseTests
         _mouse.Advance(_settings, Full, .00075);
         Assert.Equal(0, _sink.X);
         Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Right, true),
-                      (ButtonTarget.Left, false), (ButtonTarget.Right, false)], _sink.Events);
+                      (ButtonTarget.Right, false), (ButtonTarget.Left, false)], _sink.Events);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class MouseTests
     public void DirectionChangeSuppressionAndResetReleaseKeys()
     {
         _settings.Enabled = _settings.DominantPlane = true;
-        _settings.Axes[3] = new() { Output = Output.Press, Negative = 65, Positive = 66, DeadZone = 0 };
+        _settings.Axes[3] = new() { Output = Output.Press, Negative = "A", Positive = "B", DeadZone = 0 };
         void Sample(double rx, double tx = 0) =>
             _mouse.Advance(_settings, new(tx, 0, 0, rx, 0, 0), .01);
         Sample(.49);
@@ -226,7 +226,7 @@ public class MouseTests
     public void AxisAndPhysicalButtonShareDrag()
     {
         _settings.Enabled = true;
-        _settings.Axes[0] = new() { Output = Output.Press, Negative = -1, Invert = true };
+        _settings.Axes[0] = new() { Output = Output.Press, Negative = "Mouse left", Invert = true };
         _mouse.Advance(_settings, Full, .01);
         Assert.Single(_sink.Events);
         _mouse.SetButtons(_settings, new([0]));
@@ -240,9 +240,82 @@ public class MouseTests
     public void PlaneAndPressSettingsSurviveReload()
     {
         _settings.DominantPlane = true;
-        _settings.Axes[2] = new() { Output = Output.Press, Negative = 32, Positive = -3 };
+        _settings.Axes[2] = new() { Output = Output.Press, Negative = "Space", Positive = "Mouse middle" };
         var copy = JsonSerializer.Deserialize<MouseOptions>(JsonSerializer.Serialize(_settings))!;
         Assert.True(copy.Valid && copy.DominantPlane);
         Assert.Equal(_settings.Axes[2], copy.Axes[2]);
+    }
+
+    [Theory]
+    [InlineData(Curve.Linear)]
+    [InlineData(Curve.Quadratic)]
+    [InlineData(Curve.Cubic)]
+    public void SteerThroughSmallCorrectionsWithoutRecentering(Curve curve)
+    {
+        _settings.Enabled = _settings.DominantPlane = _settings.Dominant = true;
+        _settings.Axes[0].DeadZone = _settings.Axes[2].DeadZone = .15;
+        _settings.Axes[0].Curve = _settings.Axes[2].Curve = curve;
+        _mouse.Advance(_settings, new(.05, 0, .05, 0, 0, 0), 1);
+        Assert.Equal((0, 0), (_sink.X, _sink.Y));
+        _mouse.Advance(_settings, new(0, 0, .8, 0, 0, 0), 1);
+        _mouse.Advance(_settings, new(.05, 1, .8, 0, 0, 0), 1);
+        Assert.True(_sink.X > 0);
+        int y = _sink.Y;
+        _mouse.Advance(_settings, new(-.1, 1, .8, 0, 0, 0), 1);
+        Assert.True(_sink.X < 0 && _sink.Y > y);
+        Assert.Equal(0, _sink.Vertical);
+        _mouse.Advance(_settings, new(0, 1, 0, 0, 0, 0), 1);
+        Assert.Equal(12, _sink.Vertical);
+    }
+
+    [Fact]
+    public void HoldChordAndPlaySequenceOnceWithoutReleasingSharedModifier()
+    {
+        _settings.Enabled = true;
+        _settings.Axes[3] = new() { Output = Output.Press, Positive = "Ctrl+Shift" };
+        _settings.Axes[4] = new() { Output = Output.Press, Positive = "ctrl+a, Ctrl+C" };
+        _mouse.Advance(_settings, Full, .01);
+        _mouse.Advance(_settings, Full, .01);
+        Assert.Equal([(17, true), (16, true), (65, true), (65, false), (67, true), (67, false)], _sink.KeyEvents);
+        _mouse.Reset();
+        Assert.Equal([(16, false), (17, false)], _sink.KeyEvents.TakeLast(2));
+        _mouse.Advance(_settings, Full, .01);
+        Assert.Equal(14, _sink.KeyEvents.Count);
+    }
+
+    [Fact]
+    public void LegacyBindingsAndMacroRoundTrip()
+    {
+        var axis = JsonSerializer.Deserialize<AxisOptions>("""{"Negative":-1,"Positive":32}""")!;
+        Assert.Equal("Mouse left", axis.Negative);
+        Assert.Equal("Space", axis.Positive);
+        axis.Positive = "Ctrl+S, Enter";
+        Assert.Equal(axis, JsonSerializer.Deserialize<AxisOptions>(JsonSerializer.Serialize(axis)));
+    }
+
+    [Theory]
+    [InlineData("Ctrl+")]
+    [InlineData("unknown")]
+    [InlineData("A,,B")]
+    [InlineData("Shift+Shift")]
+    public void InvalidMacroCannotBlockDisableOrOverwriteSavedSettings(string invalid)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        var device = new Device();
+        try
+        {
+            using var service = new DesktopMouse(device, _sink, path);
+            service.Save(new() { Enabled = true });
+            device.Hold();
+            var draft = service.Edit();
+            draft.Enabled = false;
+            draft.Axes[2].Negative = invalid;
+            Assert.Contains("Tz negative", service.SaveDraft(draft));
+            Assert.Equal([(ButtonTarget.Left, true), (ButtonTarget.Left, false)], _sink.Events);
+            using var next = new DesktopMouse(new Device(), new Recorder(), path);
+            Assert.False(next.Edit().Enabled);
+            Assert.Empty(next.Edit().Axes[2].Negative);
+        }
+        finally { File.Delete(path); }
     }
 }

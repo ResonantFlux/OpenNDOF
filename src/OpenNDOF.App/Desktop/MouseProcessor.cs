@@ -9,8 +9,10 @@ public enum ButtonTarget { Disabled, Left, Right, Middle }
 public sealed record AxisOptions
 {
     public Output Output { get; set; }
-    public int Negative { get; set; }
-    public int Positive { get; set; }
+    [System.Text.Json.Serialization.JsonConverter(typeof(PressTextConverter))]
+    public string Negative { get; set; } = "";
+    [System.Text.Json.Serialization.JsonConverter(typeof(PressTextConverter))]
+    public string Positive { get; set; } = "";
     public bool Invert { get; set; }
     public double DeadZone { get; set; } = .08;
     public double Sensitivity { get; set; } = 1;
@@ -41,7 +43,7 @@ public sealed record MouseOptions
 
     public bool Valid => Enum.IsDefined(First) && Enum.IsDefined(Second)
         && Axes is { Length: 6 } && Axes.All(a => a is not null
-            && PressTargets.Names.ContainsKey(a.Negative) && PressTargets.Names.ContainsKey(a.Positive)
+            && PressBinding.Parse(a.Negative) != null && PressBinding.Parse(a.Positive) != null
             && Enum.IsDefined(a.Output) && Enum.IsDefined(a.Curve)
             && a.DeadZone is >= 0 and <= .95 && a.Sensitivity is >= 0 and <= 5);
 }
@@ -57,14 +59,28 @@ internal interface IMouseOutput
 internal sealed class MouseProcessor(IMouseOutput output)
 {
     private readonly double[] _fraction = new double[5];
-    private readonly int[] _axisPress = new int[6];
-    private readonly HashSet<int> _held = [];
-    private readonly HashSet<int> _wanted = [];
+    private readonly PressBinding?[] _axisPress = new PressBinding?[6];
+    private readonly PressBinding?[] _bindings = new PressBinding?[12];
+    private readonly List<PressBinding> _pending = [];
+    private bool _steering;
+
+    private PressBinding Binding(int i, AxisOptions axis, double value)
+    {
+        string text = value < 0 ? axis.Negative : axis.Positive;
+        ref var cached = ref _bindings[2 * i + (value < 0 ? 0 : 1)];
+        if (cached?.Text != text) cached = PressBinding.Parse(text) ?? PressBinding.Empty;
+        return cached;
+    }
+
+    private readonly List<int> _held = [];
+    private readonly List<int> _wanted = [];
     private KeyboardState _physical = KeyboardState.Empty;
     public bool HasHeldButtons => _held.Count != 0;
 
     public void Reset()
     {
+        _steering = false;
+        _pending.Clear();
         Array.Clear(_fraction);
         Array.Clear(_axisPress);
         SetButtons(null, KeyboardState.Empty);
@@ -86,15 +102,69 @@ internal sealed class MouseProcessor(IMouseOutput output)
         {
             if (_physical.IsPressed(0)) _wanted.Add(-(int)options.First);
             if (_physical.IsPressed(1)) _wanted.Add(-(int)options.Second);
-            foreach (int id in _axisPress) _wanted.Add(id);
-            _wanted.Remove(0);
+            foreach (var binding in _axisPress)
+                if (binding is { Steps.Length: 1 }) _wanted.AddRange(binding.Steps[0]);
+            _wanted.RemoveAll(id => id == 0);
         }
 
         // Union all owners before releasing. Failed transitions retry on the next tick.
-        foreach (int id in _held)
-            if (!_wanted.Contains(id) && Send(id, false)) _held.Remove(id);
+        ReleaseUnwanted();
         foreach (int id in _wanted)
             if (!_held.Contains(id) && Send(id, true)) _held.Add(id);
+    }
+
+    private bool ReleaseUnwanted()
+    {
+        bool ok = true;
+        for (int i = _held.Count - 1; i >= 0; i--)
+        {
+            int id = _held[i];
+            if (_wanted.Contains(id)) continue;
+            if (Send(id, false)) _held.RemoveAt(i);
+            else ok = false;
+        }
+        return ok;
+    }
+
+    private void Play(PressBinding binding)
+    {
+        foreach (int[] chord in binding.Steps)
+        {
+            foreach (int id in chord)
+            {
+                if (_held.Contains(id)) continue;
+                if (!Send(id, true))
+                {
+                    ReleaseUnwanted();
+                    return;
+                }
+                _held.Add(id);
+            }
+            if (!ReleaseUnwanted()) return;
+        }
+    }
+
+    private static bool CursorAxis(AxisOptions axis) =>
+        axis.Output is Output.MouseX or Output.MouseY && axis.Sensitivity > 0;
+
+    // Apply the center dead zone along the stick direction. A small correction
+    // perpendicular to a large deflection then contributes immediately.
+    private static void ShapeStick(MouseOptions options, ReadOnlySpan<double> values, Span<double> shaped)
+    {
+        double x = values[0], z = values[2];
+        double radius = Math.Sqrt(x * x + z * z);
+        if (radius == 0) return;
+        double dead = (x * x * options.Axes[0].DeadZone + z * z * options.Axes[2].DeadZone)
+                      / (radius * radius);
+        double gain = Math.Clamp((radius - dead) / (radius * (1 - dead)), 0, 1);
+        for (int i = 0; i <= 2; i += 2)
+        {
+            var axis = options.Axes[i];
+            double v = Math.Clamp(values[i] * gain, -1, 1);
+            // Shape speed by radius so nonlinear curves preserve small changes in heading.
+            double speed = Math.Pow(Math.Min(1, radius * gain), (int)axis.Curve);
+            shaped[i] = v * speed * axis.Sensitivity * (axis.Invert ? -1 : 1);
+        }
     }
 
     public void Advance(MouseOptions options, SensorState sensor, double seconds)
@@ -109,14 +179,21 @@ internal sealed class MouseProcessor(IMouseOutput output)
         {
             var axis = options.Axes[i];
             double v = axis.Output == Output.Disabled ? 0 : axis.Shape(values[i]);
-            if (axis.Output == Output.Press && (v < 0 ? axis.Negative : axis.Positive) == 0)
+            if (axis.Output == Output.Press && Binding(i, axis, v).Steps.Length == 0)
                 v = 0;
             shaped[i] = v;
-            if (Math.Abs(v) > Math.Abs(shaped[winner])) winner = i;
+        }
+        bool stick = options.DominantPlane && CursorAxis(options.Axes[0]) && CursorAxis(options.Axes[2]);
+        if (stick) ShapeStick(options, values, shaped);
+        for (int i = 1; i < shaped.Length; i++)
+        {
+            if (Math.Abs(shaped[i]) > Math.Abs(shaped[winner])) winner = i;
         }
 
         // Tx and Tz are physical left/right and forward/back, regardless of remapping.
-        bool plane = options.DominantPlane && winner is 0 or 2 && shaped[winner] != 0;
+        bool leads = winner is 0 or 2 && shaped[winner] != 0;
+        _steering = stick && (leads || _steering && (shaped[0] != 0 || shaped[2] != 0));
+        bool plane = options.DominantPlane && (leads || _steering);
         for (int i = 0; i < values.Length; i++)
         {
             var axis = options.Axes[i];
@@ -124,18 +201,23 @@ internal sealed class MouseProcessor(IMouseOutput output)
             double v = allow ? shaped[i] : 0;
             if (axis.Output == Output.Press)
             {
-                int target = v < 0 ? axis.Negative : axis.Positive;
+                var target = Binding(i, axis, v);
                 // Separate engage/release thresholds avoid chatter near the boundary.
-                double threshold = _axisPress[i] == target ? .35 : .50;
-                _axisPress[i] = Math.Abs(v) >= threshold ? target : 0;
+                bool held = ReferenceEquals(_axisPress[i], target);
+                bool active = target.Steps.Length > 0 && Math.Abs(v) >= (held ? .35 : .50);
+                if (active && !held && target.Steps.Length > 1) _pending.Add(target);
+                _axisPress[i] = active ? target : null;
             }
             else
             {
-                _axisPress[i] = 0;
+                _axisPress[i] = null;
                 rates[(int)axis.Output] += v;
             }
         }
         SyncPresses(options);
+
+        foreach (var macro in _pending) Play(macro);
+        _pending.Clear();
 
         int x = Take(Output.MouseX, rates[1] * seconds * 1000);
         int y = Take(Output.MouseY, rates[2] * seconds * 1000);

@@ -47,7 +47,7 @@ internal sealed class WindowsMouse : IMouseOutput
 
     public bool Key(int virtualKey, bool down)
     {
-        bool extended = virtualKey is >= 33 and <= 40 or 45 or 46;
+        bool extended = virtualKey is >= 33 and <= 40 or 45 or 46 or 91;
         var input = new Input { Type = 1 };
         input.Data.Keyboard = new()
         {

@@ -34,8 +34,10 @@ public partial class ConfigurationView : UserControl
     {
         try
         {
-            _mouse.Save(_draft);
-            MouseStatus.Text = "Saved";
+            string? error = _mouse.SaveDraft(_draft);
+            if (error != null)
+                EnableMouse.SetCurrentValue(CheckBox.IsCheckedProperty, _mouse.Edit().Enabled);
+            MouseStatus.Text = error ?? "Saved";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

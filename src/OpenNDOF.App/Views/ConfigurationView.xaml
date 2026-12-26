@@ -39,21 +39,26 @@
                 <StackPanel x:Name="MousePanel">
                     <TextBlock Text="Desktop mouse" Style="{StaticResource BodyStrongTextBlockStyle}"/>
                     <WrapPanel Margin="0,6">
-                        <CheckBox Content="Enable desktop mouse" IsChecked="{Binding Enabled}" Click="SaveMouse" Margin="0,0,20,0"/>
+                        <CheckBox x:Name="EnableMouse" Content="Enable desktop mouse" IsChecked="{Binding Enabled}" Click="SaveMouse" Margin="0,0,20,0"/>
                         <CheckBox Content="Dominant axis" IsChecked="{Binding Dominant}" Click="SaveMouse"/>
                         <CheckBox Content="Dominant plane" Margin="20,0,0,0" IsChecked="{Binding DominantPlane}" Click="SaveMouse"
-                                  ToolTip="Keep both Tx and Tz when either leads. Suppress the other four axes."/>
+                                  ToolTip="Steer freely with Tx and Tz. Center the stick to leave the cursor plane."/>
                     </WrapPanel>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="Applies globally alongside 3D navigation. Vertical and Horizontal control scrolling. Choose Press to hold a key or button in either direction. Changing a checkbox above saves all settings."/>
+                               Text="Applies globally alongside 3D navigation. Vertical and Horizontal control scrolling. Choose Press for keys, buttons or macros. Changing a checkbox above saves all settings."/>
                     <TextBlock Text="Axis and button settings" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,8"/>
                             <ItemsControl x:Name="MouseAxes">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{Binding Tint}" Padding="10" Margin="0,0,0,3" CornerRadius="6">
-                                        <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontWeight="Bold" Margin="0,7,6,0" TextWrapping="Wrap"/>
+                                            <StackPanel Grid.Column="1">
                                             <WrapPanel>
-                                                <TextBlock Text="{Binding Label}" Width="150" VerticalAlignment="Center"/>
                                                 <ComboBox x:Name="Assignment" Width="130" ItemsSource="{x:Static local:ConfigurationView.Outputs}"
                                                           SelectedItem="{Binding Axis.Output}" ToolTip="Output"/>
                                                 <ComboBox Width="130" Margin="8,0" ItemsSource="{x:Static local:ConfigurationView.Curves}"
@@ -68,7 +73,7 @@
                                                 <Slider x:Name="Speed" Width="120" Margin="10,0" Maximum="5" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="{Binding Axis.Sensitivity}"/>
                                                 <TextBlock Style="{StaticResource AxisValue}" Text="{Binding Value, ElementName=Speed, StringFormat=F2}"/>
                                             </WrapPanel>
-                                            <WrapPanel Margin="0,8,0,0">
+                                            <WrapPanel x:Name="PressFields" Margin="0,8,0,0">
                                                 <WrapPanel.Style>
                                                     <Style TargetType="WrapPanel">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -79,14 +84,22 @@
                                                         </Style.Triggers>
                                                     </Style>
                                                 </WrapPanel.Style>
-                                                <TextBlock Text="Negative" VerticalAlignment="Center"/>
-                                                <ComboBox Width="155" Margin="10,0,20,0" ItemsSource="{x:Static desktop:PressTargets.Names}"
-                                                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Axis.Negative, Mode=TwoWay}"/>
-                                                <TextBlock Text="Positive" VerticalAlignment="Center"/>
-                                                <ComboBox Width="155" Margin="10,0" ItemsSource="{x:Static desktop:PressTargets.Names}"
-                                                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Axis.Positive, Mode=TwoWay}"/>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Negative" Margin="0,0,0,4"/>
+                                                    <ui:TextBox Width="180" PlaceholderText="Ctrl+C" MaxLength="512"
+                                                                Text="{Binding Axis.Negative, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="Positive" Margin="0,0,0,4"/>
+                                                    <ui:TextBox Width="180" PlaceholderText="Ctrl+V" MaxLength="512"
+                                                                Text="{Binding Axis.Positive, UpdateSourceTrigger=PropertyChanged}"/>
+                                                </StackPanel>
                                             </WrapPanel>
-                                        </StackPanel>
+                                            <TextBlock Text="Hold a key or chord (Space, Mouse left, Ctrl+S). Separate macro steps with commas, e.g. Ctrl+A, Ctrl+C."
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Margin="0,6,0,0" Visibility="{Binding Visibility, ElementName=PressFields}"/>
+                                            </StackPanel>
+                                        </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

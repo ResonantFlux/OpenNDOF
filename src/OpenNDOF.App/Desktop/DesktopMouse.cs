@@ -42,6 +42,23 @@ public sealed class DesktopMouse : IDisposable
 
     public MouseOptions Edit() => _options.Snapshot();
 
+    public string? SaveDraft(MouseOptions draft)
+    {
+        string[] names = ["Tx", "Ty", "Tz", "Rx", "Ry", "Rz"];
+        for (int i = 0; i < draft.Axes.Length; i++)
+        {
+            var axis = draft.Axes[i];
+            string? invalid = PressBinding.Parse(axis.Negative) == null ? "negative" :
+                              PressBinding.Parse(axis.Positive) == null ? "positive" : null;
+            if (invalid == null) continue;
+            // Keep the last valid mappings, but always honor a request to stop.
+            if (!draft.Enabled && _options.Enabled) Save(_options with { Enabled = false });
+            return $"Check {names[i]} {invalid}. Use Ctrl+S or Ctrl+A, Ctrl+C.";
+        }
+        Save(draft);
+        return null;
+    }
+
     public void Save(MouseOptions options)
     {
         if (!options.Valid) throw new ArgumentException("Invalid mouse settings.");

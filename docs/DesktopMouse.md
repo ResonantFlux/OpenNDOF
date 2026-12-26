@@ -33,12 +33,33 @@ assigned to the same output add together. **Dominant axis** keeps the largest
 absolute response after shaping. Ties use Tx, Ty, Tz, Rx, Ry, Rz order.
 
 **Dominant plane** keeps both highlighted axes when forward/back (Tz) or
-left/right (Tx) leads. Diagonals work even with Dominant axis on. When another
-axis leads, Dominant axis decides whether that axis acts alone or all axes act.
-This follows physical axes even if you change their output assignments.
+left/right (Tx) leads. With both assigned to cursor movement, steer continuously
+by changing the angle of the cap. The two dead zones form a shared center region.
+Once moving, small sideways corrections work even below the usual individual
+dead zone. The response curves act on speed along the current heading.
+Other axes stay suppressed until Tx and Tz return to the center region, even
+with Dominant axis on. For other mappings the leading axis is checked each frame.
 
-Select **Press** as an axis output and choose a mouse button or key for each
-direction. Leave a direction at None to ignore it. Invert swaps directions.
+### Keys, shortcuts and macros
+
+Select **Press** and type a binding in the Negative or Positive field. Leave
+a direction blank to ignore it. Invert swaps directions. Existing numeric
+assignments from Preview 1 load as names.
+
+| Example | Action |
+| --- | --- |
+| `Space`, `Left`, `F5` | Hold the named key |
+| `Mouse left`, `Mouse right`, `Mouse middle` | Hold a mouse button |
+| `Ctrl+Shift+S` | Hold a shortcut until release |
+| `Ctrl+A, Ctrl+C` | Select all and copy once per deflection |
+
+Type key names directly. Use + for simultaneous keys and a comma between
+steps. Use Comma or Plus for the literal keys. Names are case insensitive.
+Macros send up to 32 steps immediately, with up to 8 keys per step and 512
+characters per field. They send input to the focused window. Test in a scratch
+document first. An invalid entry leaves saved mappings intact and identifies
+the axis and direction beside the Save button.
+
 The press engages at 0.50 of the shaped response and releases below 0.35 to
 avoid repeated presses from small fluctuations. Sensitivity below 0.50 cannot
 reach the threshold. Filtering a direction out releases its action. Shared
@@ -72,8 +93,11 @@ SpaceNavigator for Notebooks (046D:C628).
   Reconnect quickly and confirm no stale motion or button state. Attach another
   USB device during a drag and verify the active controller stays connected.
 - Enable both filters. Move diagonally while tilting gently and verify that
-  only the highlighted pair acts. Increase tilt until it leads and check that
-  only tilt acts. Disable Dominant axis and repeat.
+  only the highlighted pair acts. Hold forward and gently steer left and right
+  without returning to center. Increase tilt and confirm scrolling or other
+  actions stay suppressed until the pair centers. Repeat with Dominant axis off.
+- In a scratch document test a held shortcut and a two-step macro. Hold the
+  deflection and confirm the macro runs once. Center and deflect to repeat.
 - Assign opposite arrows to a rotation axis. Verify direction changes, inversion,
   and release on centering, unplugging, disabling and exiting. Repeat with
   a mouse button shared with a physical button.
