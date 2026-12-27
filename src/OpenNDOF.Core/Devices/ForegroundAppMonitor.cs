@@ -98,7 +98,8 @@ public sealed class ForegroundAppMonitor : IDisposable
         try
         {
             GetWindowThreadProcessId(hwnd, out uint pid);
-            return Process.GetProcessById((int)pid).ProcessName;
+            using var process = Process.GetProcessById((int)pid);
+            return process.ProcessName;
         }
         catch { return string.Empty; }
     }

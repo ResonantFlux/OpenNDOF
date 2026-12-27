@@ -88,9 +88,9 @@
                                Margin="0,0,0,10"/>
                     <ctrl:AxisBar Label="RX  (Pitch)" Value="{Binding Rx}" DisplayText="{Binding RxLabel}"
                                   BarColor="#FFE91E63"/>
-                    <ctrl:AxisBar Label="RY  (Yaw)"   Value="{Binding Ry}" DisplayText="{Binding RyLabel}"
+                    <ctrl:AxisBar Label="RY  (Roll)"   Value="{Binding Ry}" DisplayText="{Binding RyLabel}"
                                   BarColor="#FF9C27B0"/>
-                    <ctrl:AxisBar Label="RZ  (Roll)"  Value="{Binding Rz}" DisplayText="{Binding RzLabel}"
+                    <ctrl:AxisBar Label="RZ  (Yaw)"  Value="{Binding Rz}" DisplayText="{Binding RzLabel}"
                                   BarColor="#FF00BCD4"/>
                 </StackPanel>
             </ui:Card>

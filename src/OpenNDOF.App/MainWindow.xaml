@@ -50,6 +50,13 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
 
+                <ui:NavigationViewItem Content="Applications"
+                                       TargetPageType="{x:Type views:ApplicationsView}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:SymbolIcon Symbol="WindowApps24"/>
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+
                 <ui:NavigationViewItem Content="Test Input"
                                        TargetPageType="{x:Type views:TestInputView}">
                     <ui:NavigationViewItem.Icon>

@@ -59,8 +59,7 @@ public sealed class HidController : IHidController
     {
         lock (_lock)
         {
-            foreach (var d in _devices.Values) d.Dispose();
-            _devices.Clear();
+            var removed = new HashSet<string>(_devices.Keys, _devices.Comparer);
 
             nint devInfo = NativeApi.SetupDiGetClassDevs(
                 ref _hidGuid, 0, 0,
@@ -78,7 +77,13 @@ public sealed class HidController : IHidController
                 {
                     string? path = GetDevicePath(devInfo, ref ifData);
                     if (path is null) continue;
-                    TryAddDevice(path);
+                    if (!removed.Remove(path)) TryAddDevice(path);
+                }
+
+                foreach (string path in removed)
+                {
+                    _devices[path].Dispose();
+                    _devices.Remove(path);
                 }
             }
             finally { NativeApi.SetupDiDestroyDeviceInfoList(devInfo); }

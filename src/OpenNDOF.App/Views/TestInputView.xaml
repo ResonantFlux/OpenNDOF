@@ -201,10 +201,10 @@
                         <ctrl:AxisBar Label="RX (Pitch)" Value="{Binding BarRx}"
                                       DisplayText="{Binding LiveRx, StringFormat=F3}"
                                       BarColor="#FFE91E63"/>
-                        <ctrl:AxisBar Label="RY (Yaw)"   Value="{Binding BarRy}"
+                        <ctrl:AxisBar Label="RY (Roll)"   Value="{Binding BarRy}"
                                       DisplayText="{Binding LiveRy, StringFormat=F3}"
                                       BarColor="#FF9C27B0"/>
-                        <ctrl:AxisBar Label="RZ (Roll)"  Value="{Binding BarRz}"
+                        <ctrl:AxisBar Label="RZ (Yaw)"  Value="{Binding BarRz}"
                                       DisplayText="{Binding LiveRz, StringFormat=F3}"
                                       BarColor="#FF00BCD4"/>
                     </StackPanel>

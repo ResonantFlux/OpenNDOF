@@ -12,8 +12,8 @@ public sealed class SensorState
     public double Ty { get; }   // Translation Y  (up/down)
     public double Tz { get; }   // Translation Z  (forward/back)
     public double Rx { get; }   // Rotation X (pitch)
-    public double Ry { get; }   // Rotation Y (yaw)
-    public double Rz { get; }   // Rotation Z (roll)
+    public double Ry { get; }   // Rotation Y (roll)
+    public double Rz { get; }   // Rotation Z (yaw)
 
     public SensorState(double tx, double ty, double tz, double rx, double ry, double rz)
     {

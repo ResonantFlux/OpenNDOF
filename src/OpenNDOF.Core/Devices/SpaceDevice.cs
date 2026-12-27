@@ -10,7 +10,7 @@ namespace OpenNDOF.Core.Devices;
 /// Connects to a supported 6-DOF HID device, parses its reports,
 /// and exposes live <see cref="SensorState"/> and <see cref="KeyboardState"/>.
 /// </summary>
-public sealed class SpaceDevice : ObservableObject, IDisposable
+public sealed class SpaceDevice : ObservableObject, IDeviceInput, IForegroundSource, IDisposable
 {
     private readonly IHidController      _hid;
     private readonly ProfileManager     _profiles;
@@ -28,6 +28,14 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
     private KeyboardState     _keyboard = KeyboardState.Empty;
     private string            _activeProfile = "default";
 
+    public string CurrentApp => _appMonitor.CurrentApp;
+    public event EventHandler<string>? ForegroundAppChanged
+    {
+        add => _appMonitor.ForegroundAppChanged += value;
+        remove => _appMonitor.ForegroundAppChanged -= value;
+    }
+
+    public NavigatorLight? Light { get; private set; }
     public SupportedDevice?  DeviceInfo      { get => _deviceInfo;    private set => SetProperty(ref _deviceInfo, value); }
     public bool              IsConnected     { get => _isConnected;   private set => SetProperty(ref _isConnected, value); }
     public SensorState       Sensor          { get => _sensor;        private set => SetProperty(ref _sensor, value); }
@@ -36,6 +44,9 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
 
     // ── Events ───────────────────────────────────────────────────────────────
     public event EventHandler<SensorState>?   SensorUpdated;
+    public event EventHandler<SensorState>?   UnscaledSensorUpdated;
+    private readonly DeviceProfile _unitProfile = new();
+    private SensorState _unscaled = SensorState.Zero;
     public event EventHandler<KeyboardState>? KeyboardUpdated;
     /// <summary>
     /// Raised once per button press (leading edge only, not on hold or release).
@@ -64,6 +75,8 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
 
     public void Disconnect()
     {
+        Light?.Dispose();
+        Light = null;
         if (_device is not null)
         {
             _device.StopReading();
@@ -84,6 +97,9 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
             SpacePilotLcd.Clear(_lcdDevice);
             _lcdDevice = null;
         }
+        _pendingSensor = _unscaled = SensorState.Zero;
+        _publishedButtons = [];
+        Keyboard = KeyboardState.Empty;
         DeviceInfo  = null;
         IsConnected = false;
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
@@ -101,11 +117,12 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
 
         _device               = match;
         _device.ReportReceived += OnReportReceived;
-        _device.StartReading();
 
+        Light = new NavigatorLight(match);
         DeviceInfo  = KnownDevices.Match(match.VendorId, match.ProductId)!;
         IsConnected = true;
         ConnectionChanged?.Invoke(this, EventArgs.Empty);
+        match.StartReading();
 
         // Find the LCD HID interface — same VID/PID but a different top-level
         // collection that exposes feature reports (FeatureReportLength >= 8).
@@ -142,18 +159,10 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
         return true;
     }
 
-    private DateTime _lastConnectAttempt = DateTime.MinValue;
-    private static readonly TimeSpan ReconnectCooldown = TimeSpan.FromSeconds(3);
-
     private void OnDevicesChanged(object? sender, EventArgs e)
     {
-        // Ignore if already connected and the device is still present
-        if (IsConnected && _device is not null) return;
-
-        // Throttle reconnect attempts to avoid a WM_DEVICECHANGE feedback loop
-        if (DateTime.UtcNow - _lastConnectAttempt < ReconnectCooldown) return;
-        _lastConnectAttempt = DateTime.UtcNow;
-
+        // Keep a live handle during unrelated USB changes.
+        if (_disposed || (_device != null && _hid.GetDevices().Contains(_device))) return;
         TryConnectDevice();
     }
 
@@ -161,6 +170,7 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
 
     private void OnReportReceived(object? sender, HidReportEventArgs e)
     {
+        if (sender != _device) return;
         var report = e.Report;
         if (report.Length < 1) return;
 
@@ -185,6 +195,12 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
     private void ParseTranslationReport(byte[] r)
     {
         var profile = _profiles.Get(ActiveProfile);
+        if (UnscaledSensorUpdated is { } publish)
+        {
+            _unscaled = HidReportParser.ParseTranslation(r, _unitProfile, _unscaled);
+            publish(this, _unscaled);
+        }
+        else _unscaled = SensorState.Zero;
         _pendingSensor = HidReportParser.ParseTranslation(r, profile, _pendingSensor);
         PublishSensor(_pendingSensor);
     }
@@ -192,6 +208,12 @@ public sealed class SpaceDevice : ObservableObject, IDisposable
     private void ParseRotationReport(byte[] r)
     {
         var profile = _profiles.Get(ActiveProfile);
+        if (UnscaledSensorUpdated is { } publish)
+        {
+            _unscaled = HidReportParser.ParseRotation(r, _unitProfile, _unscaled);
+            publish(this, _unscaled);
+        }
+        else _unscaled = SensorState.Zero;
         _pendingSensor = HidReportParser.ParseRotation(r, profile, _pendingSensor);
         PublishSensor(_pendingSensor);
     }

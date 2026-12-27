@@ -3,6 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:OpenNDOF.App.ViewModels"
+             xmlns:desktop="clr-namespace:OpenNDOF.App.Desktop"
+             xmlns:devices="clr-namespace:OpenNDOF.Core.Devices;assembly=TDxInput"
+             xmlns:local="clr-namespace:OpenNDOF.App.Views"
              d:DataContext="{d:DesignInstance vm:ConfigurationViewModel}"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -32,6 +35,37 @@
             <TextBlock Text="Per-axis scaling and deadzone settings saved to named profiles"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Margin="0,0,0,20"/>
+
+            <local:MouseEditor x:Name="GeneralEditor"/>
+
+            <ui:Card Margin="0,0,0,16">
+                <StackPanel x:Name="LightPanel">
+                    <TextBlock Text="Lighting" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,10"/>
+                    <WrapPanel>
+                        <TextBlock Text="LED ring" Width="150" VerticalAlignment="Center"/>
+                        <ComboBox Width="155" SelectedValuePath="Tag" SelectedValue="{Binding Mode, Mode=TwoWay}">
+                            <ComboBoxItem Content="Off" Tag="{x:Static devices:LightMode.Off}"/>
+                            <ComboBoxItem Content="On" Tag="{x:Static devices:LightMode.On}"/>
+                            <ComboBoxItem Content="Slow blink" Tag="{x:Static devices:LightMode.Slow}"/>
+                            <ComboBoxItem Content="Fast blink" Tag="{x:Static devices:LightMode.Fast}"/>
+                        </ComboBox>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,10,0,6">
+                        <CheckBox Content="Local alerts" Width="150" IsChecked="{Binding Alerts}"/>
+                        <ComboBox Width="155" IsEnabled="{Binding Alerts}" SelectedValuePath="Tag" SelectedValue="{Binding AlertMode, Mode=TwoWay}">
+                            <ComboBoxItem Content="Slow blink" Tag="{x:Static devices:LightMode.Slow}"/>
+                            <ComboBoxItem Content="Fast blink" Tag="{x:Static devices:LightMode.Fast}"/>
+                        </ComboBox>
+                        <ui:Button Content="Test alert" Margin="12,0,0,0" IsEnabled="{Binding Armed}" Command="{Binding TestAlertCommand}"/>
+                    </WrapPanel>
+                    <TextBlock Text="Local alerts blink for six seconds, then restore the saved ring mode. Save changes before testing."
+                               TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <WrapPanel Margin="0,12,0,0">
+                        <ui:Button Content="Save lighting" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveLightingCommand}"/>
+                        <TextBlock Text="{Binding Status}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </WrapPanel>
+                </StackPanel>
+            </ui:Card>
 
             <!-- Profile selector row -->
             <ui:Card Margin="0,0,0,16">
@@ -148,7 +182,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource AxisLabel}" Text="RY  Scale (Yaw)"/>
+                        <TextBlock Style="{StaticResource AxisLabel}" Text="RY  Scale (Roll)"/>
                         <Slider Grid.Column="1" Minimum="0" Maximum="5"
                                 Value="{Binding ScaleRy, Mode=TwoWay}" Margin="8,0"/>
                         <TextBlock Grid.Column="2" Style="{StaticResource AxisValue}"
@@ -161,7 +195,7 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Style="{StaticResource AxisLabel}" Text="RZ  Scale (Roll)"/>
+                        <TextBlock Style="{StaticResource AxisLabel}" Text="RZ  Scale (Yaw)"/>
                         <Slider Grid.Column="1" Minimum="0" Maximum="5"
                                 Value="{Binding ScaleRz, Mode=TwoWay}" Margin="8,0"/>
                         <TextBlock Grid.Column="2" Style="{StaticResource AxisValue}"
